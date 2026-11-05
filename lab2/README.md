@@ -687,19 +687,122 @@ mode=volatile samples=2,000,000
 #### Этап 4: DFS
 | Программа | Расписаний | Ошибок | Первая ошибочная трасса | Почему программа на ней ломается |
 |---|---|---|---|---|
-| `withdraw-v1` | | | | |
-| `withdraw-v2` | | | | |
-| `withdraw-v0` | | | | |
-| `transfer` | | | | |
+| `withdraw-v1` | 6 | 4 | AABBBBAA | см. ниже |
+| `withdraw-v2` | 2 | 0 | - | - |
+| `withdraw-v0` | 20 | 18 | AABBBA | см. ниже |
+| `transfer` | 6 | 2 | AB | см. ниже |
+
+С учетом этапа 5 DFS старается минимизировать количество переключений:
+на первом шаге (`last = -1`) выбирается A, а на следующих развилках сначала
+пробуется повторить прошлый выбор. Поэтому "первая" ошибочная трасса не
+обязательно первая в лексикографическом смысле.
+
+`withdraw-v1`:
+
+Оба потока проходят проверку `balance >= 100` до того, как кто-либо из них
+успевает списать деньги, а затем оба списывают по 100.
+
+```
+            поток A                      поток B                    выбран
+   ⏸ 1   mu.lock()                                                    A
+         ok = balance >= 100  (true)
+   ⏸ 2   mu.unlock()                                                  A
+         window()
+   ⏸ 3                                mu.lock()                       B
+                                      ok = balance >= 100  (true)
+   ⏸ 4                                mu.unlock()                     B
+                                      window()
+   ⏸ 5                                mu.lock()                       B
+                                      balance -= 100       (0)
+   ⏸ 6                                mu.unlock()                     B
+                                      return  — B закончил
+   ⏸ 7   mu.lock()                                                    A
+         balance -= 100       (-100)
+   ⏸ 8   mu.unlock()                                                  A
+         return  — A закончил
+```
+
+`withdraw-v0`:
+
+Оба потока считают, что успешно списали деньги, но в реальности списание
+произошло один раз.
+
+```
+            поток A                      поток B                    выбран
+   ⏸ 1   ok = balance >= 100  (true)                                  A
+         window()
+   ⏸ 2   updated = balance - 100 (0)                                  A
+   ⏸ 3                                ok = balance >= 100  (true)     B
+                                      window()
+   ⏸ 4                                updated = balance - 100 (0)     B
+   ⏸ 5                                balance = updated               B
+                                      return  — B закончил
+   ⏸ 6   balance = updated                                            A
+         return  — A закончил
+```
+
+`transfer`:
+
+Потоки захватывают локи в противоположном порядке и ждут второй лок
+каждый у своего первого, что приводит к взаимной блокировке.
+
+```
+            поток A                      поток B                    выбран
+   ⏸ 1   mu1.lock()                                                    A
+         window()
+   ⏸ 2                                mu2.lock()                       B
+                                      window()
+   ---------------------------DEADLOCK----------------------------------
+   ⏸ ?   mu2.lock()                   mu1.lock()                       ?
+```
+
+В `withdraw-v2` меньше состояний, т.к. всего один `lock()`/`unlock()` вместо двух.
 
 #### Этап 5: Bounded
+
+Вынеснение := pick(enabled ∪ {last}, last) != last
+
 | Программа | K | Расписаний | Ошибок | Первая ошибочная трасса | На каком решении вытеснение (для минимального K; нумерация с 1, как в этапе 5) |
 |---|---|---|---|---|---|
-| `withdraw-v1` | 0 | | | | |
-| `withdraw-v1` | 1 | | | | |
-| `withdraw-v1` | 2 | | | | |
-| `transfer` | 0 | | | | |
-| `transfer` | 1 | | | | |
+| `withdraw-v1` | 0 | 2 | 0 | - | - |
+| `withdraw-v1` | 1 | 4 | 2 | AABBBBAA | 3 |
+| `withdraw-v1` | 2 | 6 | 4 | AABBBBAA | 3 |
+| `transfer` | 0 | 2 | 0 | - | - |
+| `transfer` | 1 | 6 | 2 | AB | 2 |
+
+`withdraw-v1`, `AABBBBAA`:
+
+```
+            поток A                      поток B                    выбран
+   ⏸ 1   mu.lock()                                                    A
+         ok = balance >= 100  (true)
+   ⏸ 2   mu.unlock()                                                  A
+         window()
+   ⏸ 3                                mu.lock()                       B   <-- вытеснение
+                                      ok = balance >= 100  (true)
+   ⏸ 4                                mu.unlock()                     B
+                                      window()
+   ⏸ 5                                mu.lock()                       B
+                                      balance -= 100       (0)
+   ⏸ 6                                mu.unlock()                     B
+                                      return  — B закончил
+   ⏸ 7   mu.lock()                                                    A
+         balance -= 100       (-100)
+   ⏸ 8   mu.unlock()                                                  A
+         return  — A закончил
+```
+
+`transfer`, `AB`:
+
+```
+            поток A                      поток B                    выбран
+   ⏸ 1   a.lock()                                                      A
+         window()
+   ⏸ 2                                b.lock()                        B   <-- вытеснение
+                                      window()
+   ---------------------------DEADLOCK----------------------------------
+   ⏸ ?   b.lock()                     a.lock()                        ?
+```
 
 ### 3. Результаты этапа 6 (Коллектор)
 
