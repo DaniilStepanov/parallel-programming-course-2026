@@ -55,9 +55,11 @@ private:
   void recover_deadlock();
 
   friend void mark_dirty();
+  friend bool is_dirty();
   friend void await_impl(std::function<bool()> cond);
 };
 void mark_dirty();
+bool is_dirty();
 void await_impl(std::function<bool()> cond = nullptr);
 Thread *this_thread();
 

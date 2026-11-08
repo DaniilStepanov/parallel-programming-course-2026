@@ -104,6 +104,12 @@ void mark_dirty() {
   this_thread_->sched->dirty = true;
 }
 
+bool is_dirty() {
+  assert(this_thread_ && "this_thread is not set");
+
+  return this_thread_->sched->dirty;
+}
+
 void await_impl(std::function<bool()> cond) {
   assert(this_thread_ && "this_thread is not set");
 
@@ -119,8 +125,11 @@ void await_impl(std::function<bool()> cond) {
 }
 
 void await(std::function<bool()> cond) {
-  log("window");
-  await_impl(cond);
+  if (is_dirty() || !cond()) {
+    await_impl(cond);
+    mark_dirty();
+    log("await done");
+  }
 }
 
 void point() {
