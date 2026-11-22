@@ -7,10 +7,10 @@ import java.util.concurrent.CompletableFuture;
  * wait for the result before the next call, so {@code search} must return quickly; complete the future when
  * the answer is ready, at the latest at the search deadline.
  *
- * <p>An implementation must have a public constructor taking {@link Kit}.
+ * <p>An implementation must have a public constructor taking {@link lab3.Kit}.
  */
 public interface Aggregator extends AutoCloseable {
-    CompletableFuture<Answer> search(Search s);
+    CompletableFuture<lab3.Answer> search(lab3.Search s);
 
     /** Called once after the run; stop your threads here. */
     @Override default void close() throws Exception {}

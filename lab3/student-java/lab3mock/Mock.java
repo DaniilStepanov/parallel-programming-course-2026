@@ -17,26 +17,29 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Airline mock for lab 3, stage 2. One process plays all airlines.
- *
- *   java -cp out lab3mock.Mock --schedule ../data/schedule.bin --airlines ../data/airlines.conf [--port 7700]
- *
+ * <p>
+ * java -cp out lab3mock.Mock --schedule ../data/schedule.bin --airlines ../data/airlines.conf [--port 7700]
+ * <p>
  * Protocol (text lines over TCP; reqId is unique within a connection):
- *   -> PRICE reqId searchId AL FROM TO D      <- reqId OK [flightId:price ...] | reqId ERR | reqId LIMIT
- *   -> CANCEL reqId                            (no answer)
- *   -> DONE searchId                           <- DONE searchId orphans [AL:FROM:TO:D@ageMs ...]
- *   -> STATS                                   <- {json}
- *   -> RESET                                   <- RESET
+ * -> PRICE reqId searchId AL FROM TO D      <- reqId OK [flightId:price ...] | reqId ERR | reqId LIMIT
+ * -> CANCEL reqId                            (no answer)
+ * -> DONE searchId                           <- DONE searchId orphans [AL:FROM:TO:D@ageMs ...]
+ * -> STATS                                   <- {json}
+ * -> RESET                                   <- RESET
  */
 public final class Mock {
     static final long DONE_GRACE_MS = 20;
 
-    record Airline(String code, int limit, double medianMs, double sigma, double tailProb, int tailMs, double errProb) {}
+    record Airline(String code, int limit, double medianMs, double sigma, double tailProb, int tailMs, double errProb) {
+    }
 
     final Schedule sch;
     final Airline[] airlines;
     final AtomicInteger[] inFlight;
     final AtomicInteger[] maxInFlight;
-    /** sorted (segmentKey << 24 | flightId) */
+    /**
+     * sorted (segmentKey << 24 | flightId)
+     */
     final long[] index;
     final ScheduledThreadPoolExecutor timer;
     final ConcurrentHashMap<Long, SearchState> searches = new ConcurrentHashMap<>();
@@ -48,7 +51,10 @@ public final class Mock {
         this.airlines = byId;
         inFlight = new AtomicInteger[byId.length];
         maxInFlight = new AtomicInteger[byId.length];
-        for (int i = 0; i < byId.length; i++) { inFlight[i] = new AtomicInteger(); maxInFlight[i] = new AtomicInteger(); }
+        for (int i = 0; i < byId.length; i++) {
+            inFlight[i] = new AtomicInteger();
+            maxInFlight[i] = new AtomicInteger();
+        }
         index = buildIndex(sch);
         timer = new ScheduledThreadPoolExecutor(Math.max(2, Runtime.getRuntime().availableProcessors() / 4), r -> {
             Thread t = new Thread(r, "mock-timer");
@@ -70,7 +76,9 @@ public final class Mock {
         return a;
     }
 
-    /** Flight ids of airline al on from->to departing on day. */
+    /**
+     * Flight ids of airline al on from->to departing on day.
+     */
     int[] flights(int al, int from, int to, int day) {
         long k = segKey(al, from, to, day);
         int lo = lowerBound(k << 24), hi = lowerBound((k + 1) << 24);
@@ -81,7 +89,11 @@ public final class Mock {
 
     int lowerBound(long v) {
         int lo = 0, hi = index.length;
-        while (lo < hi) { int m = (lo + hi) >>> 1; if (index[m] < v) lo = m + 1; else hi = m; }
+        while (lo < hi) {
+            int m = (lo + hi) >>> 1;
+            if (index[m] < v) lo = m + 1;
+            else hi = m;
+        }
         return lo;
     }
 
@@ -94,8 +106,13 @@ public final class Mock {
         final Conn conn;
         final AtomicInteger state = new AtomicInteger(); // 0 in flight, 1 answered, 2 cancelled
         volatile ScheduledFuture<?> task;
+
         Pending(long reqId, long searchId, int al, String key, Conn conn) {
-            this.reqId = reqId; this.searchId = searchId; this.al = al; this.key = key; this.conn = conn;
+            this.reqId = reqId;
+            this.searchId = searchId;
+            this.al = al;
+            this.key = key;
+            this.conn = conn;
         }
     }
 
@@ -104,14 +121,23 @@ public final class Mock {
         final Map<String, Long> okAtNanos = new HashMap<>();
     }
 
-    SearchState search(long id) { return searches.computeIfAbsent(id, k -> new SearchState()); }
+    SearchState search(long id) {
+        return searches.computeIfAbsent(id, k -> new SearchState());
+    }
 
     void price(Conn c, String[] p) {
-        if (p.length != 7) { bad.incrementAndGet(); return; }
+        if (p.length != 7) {
+            bad.incrementAndGet();
+            return;
+        }
         long reqId = Long.parseLong(p[1]), searchId = Long.parseLong(p[2]);
         int al = sch.airlineId(p[3]), from = sch.airportId(p[4]), to = sch.airportId(p[5]), day = Integer.parseInt(p[6]);
         total.incrementAndGet();
-        if (al < 0 || from < 0 || to < 0 || day < 0 || day > 15) { bad.incrementAndGet(); c.send(reqId + " ERR"); return; }
+        if (al < 0 || from < 0 || to < 0 || day < 0 || day > 15) {
+            bad.incrementAndGet();
+            c.send(reqId + " ERR");
+            return;
+        }
         Airline a = airlines[al];
         int now = inFlight[al].incrementAndGet();
         if (now > a.limit) {
@@ -124,7 +150,9 @@ public final class Mock {
         String key = p[3] + ":" + p[4] + ":" + p[5] + ":" + day;
         Pending r = new Pending(reqId, searchId, al, key, c);
         SearchState s = search(searchId);
-        synchronized (s) { s.requests.add(r); }
+        synchronized (s) {
+            s.requests.add(r);
+        }
         c.pending.put(reqId, r);
         ThreadLocalRandom rnd = ThreadLocalRandom.current();
         boolean error = rnd.nextDouble() < a.errProb;
@@ -150,7 +178,9 @@ public final class Mock {
             sb.append(' ').append(f).append(':').append(Pricing.price(f, r.searchId, sch.price(f)));
         }
         SearchState s = searches.get(r.searchId);
-        if (s != null) synchronized (s) { s.okAtNanos.putIfAbsent(r.key, System.nanoTime()); }
+        if (s != null) synchronized (s) {
+            s.okAtNanos.putIfAbsent(r.key, System.nanoTime());
+        }
         ok.incrementAndGet();
         r.conn.send(sb.toString());
     }
@@ -168,7 +198,10 @@ public final class Mock {
         long at = System.nanoTime();
         SearchState s = searches.remove(searchId);
         dones.incrementAndGet();
-        if (s == null) { c.send("DONE " + searchId + " 0"); return; }
+        if (s == null) {
+            c.send("DONE " + searchId + " 0");
+            return;
+        }
         StringBuilder keys = new StringBuilder();
         List<Pending> open = new ArrayList<>();
         synchronized (s) {
@@ -188,9 +221,9 @@ public final class Mock {
     String stats() {
         StringBuilder sb = new StringBuilder("{");
         sb.append("\"requests\":").append(total.get()).append(",\"ok\":").append(ok.get()).append(",\"err\":").append(err.get())
-          .append(",\"limit\":").append(limit.get()).append(",\"cancelled\":").append(cancelled.get())
-          .append(",\"orphans\":").append(orphans.get()).append(",\"searchesDone\":").append(dones.get())
-          .append(",\"badLines\":").append(bad.get());
+                .append(",\"limit\":").append(limit.get()).append(",\"cancelled\":").append(cancelled.get())
+                .append(",\"orphans\":").append(orphans.get()).append(",\"searchesDone\":").append(dones.get())
+                .append(",\"badLines\":").append(bad.get());
         int in = 0;
         for (AtomicInteger x : inFlight) in += x.get();
         sb.append(",\"inFlightNow\":").append(in).append(",\"maxInFlight\":{");
@@ -217,9 +250,13 @@ public final class Mock {
         final ConcurrentHashMap<Long, Pending> pending = new ConcurrentHashMap<>();
         final LinkedBlockingQueue<String> out = new LinkedBlockingQueue<>();
 
-        Conn(Socket sock) { this.sock = sock; }
+        Conn(Socket sock) {
+            this.sock = sock;
+        }
 
-        void send(String line) { out.add(line); }
+        void send(String line) {
+            out.add(line);
+        }
 
         void writeLoop() {
             try (Writer w = new BufferedWriter(new OutputStreamWriter(sock.getOutputStream(), StandardCharsets.US_ASCII), 1 << 16)) {
@@ -227,7 +264,10 @@ public final class Mock {
                 while (true) {
                     batch.add(out.take());
                     out.drainTo(batch);
-                    for (String s : batch) { w.write(s); w.write('\n'); }
+                    for (String s : batch) {
+                        w.write(s);
+                        w.write('\n');
+                    }
                     w.flush();
                     batch.clear();
                 }
@@ -247,7 +287,10 @@ public final class Mock {
                             case "CANCEL" -> cancel(this, Long.parseLong(p[1]));
                             case "DONE" -> done(this, Long.parseLong(p[1]));
                             case "STATS" -> send(stats());
-                            case "RESET" -> { reset(); send("RESET"); }
+                            case "RESET" -> {
+                                reset();
+                                send("RESET");
+                            }
                             default -> bad.incrementAndGet();
                         }
                     } catch (RuntimeException e) {
@@ -264,7 +307,10 @@ public final class Mock {
                     }
                 }
                 writer.interrupt();
-                try { sock.close(); } catch (IOException ignored) {}
+                try {
+                    sock.close();
+                } catch (IOException ignored) {
+                }
             }
         }
     }
