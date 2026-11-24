@@ -1,6 +1,6 @@
 package lab2;
 
-import static lab2.Scheduler.point;
+import static lab2.Scheduler.pause;
 
 /* Этап 1: общая переменная. Перед каждым get/set — точка переключения (пауза планировщика),
  * после — строка в лог: чтение "<имя> -> <значение>", запись "<имя> = <значение>".
@@ -13,13 +13,13 @@ public final class Shared<T> {
 
     /** Чтение с паузой перед ним. */
     public T get() {
-        point();
+        pause(name + " -> " + value);
         return value;
     }
 
     /** Запись с паузой перед ней. */
     public void set(T v) {
-        point();
+        pause( name + " = " + v);
         value = v;
     }
 
