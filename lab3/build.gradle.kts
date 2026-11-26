@@ -41,7 +41,7 @@ tasks.register<JavaExec>("checkStage1") {
     group = "verification"
     description = "Checks stage 1 output: --args='<output-file> [expected-file]'."
     classpath = labTools.runtimeClasspath
-    mainClass = "Stage1Check"
+    mainClass = "tools.Stage1Check"
     workingDir = rootProject.projectDir
     doFirst {
         if (args.size == 1) {

@@ -34,11 +34,11 @@ public final class Schedule {
         airlines = new String[nAirlines];
         int p = HEADER;
         for (int i = 0; i < nAirports; i++, p += 3) {
-            airports[i] = new String(new char[] {(char) b.get(p), (char) b.get(p + 1), (char) b.get(p + 2)});
+            airports[i] = new String(new char[]{(char) b.get(p), (char) b.get(p + 1), (char) b.get(p + 2)});
             airportIds.put(airports[i], i);
         }
         for (int i = 0; i < nAirlines; i++, p += 2) {
-            airlines[i] = new String(new char[] {(char) b.get(p), (char) b.get(p + 1)});
+            airlines[i] = new String(new char[]{(char) b.get(p), (char) b.get(p + 1)});
             airlineIds.put(airlines[i], i);
         }
         recordsStart = p;
@@ -50,22 +50,59 @@ public final class Schedule {
         }
     }
 
-    private int at(int flightId) { return recordsStart + flightId * RECORD; }
+    private int at(int flightId) {
+        return recordsStart + flightId * RECORD;
+    }
 
-    public int dep(int flightId) { return b.getInt(at(flightId)); }
-    public int arr(int flightId) { return b.getInt(at(flightId) + 4); }
-    public int from(int flightId) { return b.getShort(at(flightId) + 8) & 0xFFFF; }
-    public int to(int flightId) { return b.getShort(at(flightId) + 10) & 0xFFFF; }
-    public int airline(int flightId) { return b.getShort(at(flightId) + 12) & 0xFFFF; }
-    public int flightNo(int flightId) { return b.getShort(at(flightId) + 14) & 0xFFFF; }
-    public int price(int flightId) { return b.getInt(at(flightId) + 16); }
+    public int dep(int flightId) {
+        return b.getInt(at(flightId));
+    }
 
-    public String airportCode(int id) { return airports[id]; }
-    public String airlineCode(int id) { return airlines[id]; }
-    /** @return id or -1 */
-    public int airportId(String code) { return airportIds.getOrDefault(code, -1); }
-    /** @return id or -1 */
-    public int airlineId(String code) { return airlineIds.getOrDefault(code, -1); }
+    public int arr(int flightId) {
+        return b.getInt(at(flightId) + 4);
+    }
+
+    public int from(int flightId) {
+        return b.getShort(at(flightId) + 8) & 0xFFFF;
+    }
+
+    public int to(int flightId) {
+        return b.getShort(at(flightId) + 10) & 0xFFFF;
+    }
+
+    public int airline(int flightId) {
+        return b.getShort(at(flightId) + 12) & 0xFFFF;
+    }
+
+    public int flightNo(int flightId) {
+        return b.getShort(at(flightId) + 14) & 0xFFFF;
+    }
+
+    public int price(int flightId) {
+        return b.getInt(at(flightId) + 16);
+    }
+
+    public String airportCode(int id) {
+        return airports[id];
+    }
+
+    public String airlineCode(int id) {
+        return airlines[id];
+    }
+
+    /**
+     * @return id or -1
+     */
+    public int airportId(String code) {
+        return airportIds.getOrDefault(code, -1);
+    }
+
+    /**
+     * @return id or -1
+     */
+    public int airlineId(String code) {
+        return airlineIds.getOrDefault(code, -1);
+    }
 
     public Flight flight(int flightId) {
         return new Flight(flightId, airlines[airline(flightId)], airports[from(flightId)], airports[to(flightId)],

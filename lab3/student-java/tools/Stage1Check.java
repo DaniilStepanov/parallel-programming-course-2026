@@ -1,5 +1,12 @@
-import java.nio.file.*;
-import java.util.*;
+package tools;
+
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Compares stage 1 output with the reference, ignoring ms=.
@@ -19,8 +26,8 @@ public class Stage1Check {
             List<String> g = got.get(e.getKey());
             if (g == null) { System.out.println(e.getKey() + ": MISSING"); bad++; continue; }
             List<String> w = e.getValue();
-            if (!w.get(0).equals(g.get(0))) {
-                System.out.println(e.getKey() + ": header differs\n  expected: " + w.get(0) + "\n  got:      " + g.get(0));
+            if (!w.getFirst().equals(g.getFirst())) {
+                System.out.println(e.getKey() + ": header differs\n  expected: " + w.get(0) + "\n  got:      " + g.getFirst());
                 bad++;
                 continue;
             }
