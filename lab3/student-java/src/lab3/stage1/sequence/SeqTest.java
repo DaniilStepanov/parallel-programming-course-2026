@@ -17,10 +17,11 @@ public class SeqTest {
     public static void main(String[] args) throws IOException {
         String mode = args.length == 0 ? "--all" : args[0];
         boolean checkOnly = mode.equals("--q1");
+        int queryNumber = mode.matches("Q([1-9]|1[0-9]|20)") ? Integer.parseInt(mode.substring(1)) : 0;
         int maxArguments = checkOnly ? 1 : 4;
-        if ((!mode.equals("--all") && !checkOnly) || args.length > maxArguments) {
+        if ((!mode.equals("--all") && !checkOnly && queryNumber == 0) || args.length > maxArguments) {
             throw new IllegalArgumentException(
-                    "Usage: SeqTest [--q1 | --all [outputDirectory [outputFile [warmupPasses]]]]");
+                    "Usage: SeqTest [--q1 | (--all | Q1–Q20) [outputDirectory [outputFile [warmupPasses]]]]");
         }
         Path outputDirectory = args.length > 1 ? Path.of(args[1]) : DEFAULT_OUTPUT_DIRECTORY;
         String fileName = args.length > 2 ? args[2] : DEFAULT_OUTPUT_FILE;
@@ -36,7 +37,7 @@ public class SeqTest {
             checkQ1(search, data.resolve("expected-stage1.txt"));
         } else {
             Stage1TestRunner.runToFile(data.resolve("queries.txt"), search::search, warmupPasses,
-                    outputDirectory, fileName);
+                    outputDirectory, fileName, queryNumber);
         }
     }
 
