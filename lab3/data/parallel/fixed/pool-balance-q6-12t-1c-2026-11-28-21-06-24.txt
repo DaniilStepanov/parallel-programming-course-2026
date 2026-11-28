@@ -1,0 +1,14 @@
+# Q6 BEC LHR 0 threads=12 chunk=1 warmup_passes=1 count=537313269 wall_ns=818568292
+worker	cpu_ns	started
+1	683506000	true
+2	792164000	true
+3	683301000	true
+4	674558000	true
+5	792890000	true
+6	665635000	true
+7	703720000	true
+8	708005000	true
+9	687621000	true
+10	764679000	true
+11	784930000	true
+12	701808000	true
