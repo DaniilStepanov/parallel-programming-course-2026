@@ -6,11 +6,23 @@
 #include <string>
 #include <vector>
 
+#include <thread>
+#include <semaphore>
+
 #include "strategy.hpp"
 
 namespace sched {
 
 class Scheduler {
+private:
+    struct thread_state {
+        std::function<void()> body;
+        std::thread worker;
+        std::binary_semaphore permit{0};
+        bool finished = false;
+    };
+    std::vector<int>& enabled;
+
 public:
     Scheduler();
     ~Scheduler();
