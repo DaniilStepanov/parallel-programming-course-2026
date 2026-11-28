@@ -111,4 +111,17 @@ public class RouteSearch {
         }
         return Integer.compare(left.size(), right.size());
     }
+
+    public SearchResult merge(List<SearchResult> partials) {
+        long count = 0;
+        List<Route> candidates = new ArrayList<>();
+        for (SearchResult partial : partials) {
+            count += partial.count();
+            candidates.addAll(partial.topRoutes());
+        }
+
+        candidates.sort(ROUTE_ORDER);
+        int topSize = Math.min(TOP_LIMIT, candidates.size());
+        return new SearchResult(count, List.copyOf(candidates.subList(0, topSize)));
+    }
 }
