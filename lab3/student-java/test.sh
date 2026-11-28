@@ -80,7 +80,7 @@ if [ "${javac_major:-0}" -lt 21 ]; then
 fi
 
 bash lab3/student-java/build.sh
-tag=$(date +%Y-%m-%d-%H:%M:%S)
+tag=$(date +%Y-%m-%d-%H-%M-%S)
 
 # Пять прогонов последовательной базы, один проход прогрева в каждом
 run_seq() {
