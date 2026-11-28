@@ -1,39 +1,35 @@
-package lab3.sequence;
+package lab3.stage1;
 
 import lab3.Schedule;
-import lab3.ScheduleIndex;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.PriorityQueue;
 
-public class SeqSearch {
+public class RouteSearch {
 
     private static final int TOP_LIMIT = 10;
     private static final Comparator<Route> ROUTE_ORDER = Comparator.comparingInt(Route::price)
             .thenComparingInt(Route::duration)
-            .thenComparing(Route::flightIds, SeqSearch::compareFlightIds);
+            .thenComparing(Route::flightIds, RouteSearch::compareFlightIds);
 
     private final Schedule schedule;
     private final ScheduleIndex scheduleIndex;
 
-    public SeqSearch(Schedule schedule) {
+    public RouteSearch(Schedule schedule, ScheduleIndex scheduleIndex) {
         this.schedule = schedule;
-        this.scheduleIndex = new ScheduleIndex(schedule);
+        this.scheduleIndex = scheduleIndex;
     }
 
-    public SearchResult search(String from, String to, int day) {
-        int fromId = schedule.airportId(from);
-        int toId = schedule.airportId(to);
-        if (fromId < 0 || toId < 0 || fromId == toId) {
-            return new SearchResult(0, List.of());
-        }
 
-        int start = day * 1440;
+    public SearchResult searchRange(List<Integer> firstFlights, int start, int end, int fromId, int toId) {
+
         var top = new PriorityQueue<>(TOP_LIMIT, ROUTE_ORDER.reversed());
         long count = 0;
-        for (int first : scheduleIndex.departuresBetween(fromId, start, start + 1440)) {
+
+        for (int i = start; i < end; i++) {
+            int first = firstFlights.get(i);
             int via = schedule.to(first);
 
             if (via == toId) {
@@ -72,7 +68,7 @@ public class SeqSearch {
         return new SearchResult(count, List.copyOf(orderedTop));
     }
 
-    private void offerRoute(PriorityQueue<Route> top, int first, int last, int price) {
+    public void offerRoute(PriorityQueue<Route> top, int first, int last, int price) {
         Route worst = top.size() == TOP_LIMIT ? top.peek() : null;
         if (worst != null && price > worst.price()) {
             return;
@@ -106,7 +102,7 @@ public class SeqSearch {
         top.add(route);
     }
 
-    private static int compareFlightIds(List<Integer> left, List<Integer> right) {
+    public static int compareFlightIds(List<Integer> left, List<Integer> right) {
         for (int i = 0; i < Math.min(left.size(), right.size()); i++) {
             int order = Integer.compare(left.get(i), right.get(i));
             if (order != 0) {
@@ -114,11 +110,5 @@ public class SeqSearch {
             }
         }
         return Integer.compare(left.size(), right.size());
-    }
-
-    public record SearchResult(long count, List<Route> topRoutes) {
-    }
-
-    public record Route(List<Integer> flightIds, int price, int duration) {
     }
 }
