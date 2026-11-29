@@ -4,6 +4,7 @@
 #include <exception>
 #include <fstream>
 #include <iostream>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -80,23 +81,18 @@ schedule_index build_index(const lab3::schedule& timetable) {
     return index;
 }
 
-search_result search(const lab3::schedule& timetable, const schedule_index& index, const query& request) {
+// first_ids содержит только первые рейсы из нужного аэропорта в нужный день
+search_result search_range(const lab3::schedule& timetable, const schedule_index& index,
+                           const query& request, std::span<const int32_t> first_ids) {
     search_result result;
-    const auto source = index.departures.find(request.from);
     const auto target = index.flights_to.find(request.to);
-    if (source == index.departures.end() || target == index.flights_to.end()
-        || request.from == request.to) {
+    if (target == index.flights_to.end() || request.from == request.to) {
         return result;
     }
-    const auto& first_ids = source->second;
     const auto& flights_to_target = target->second;
     const auto by_departure = [&index](int32_t id, int32_t time) {
         return index.departure_times[id] < time;
     };
-    const auto begin = std::lower_bound(first_ids.begin(), first_ids.end(),
-                                       request.day * 1440, by_departure);
-    const auto end = std::lower_bound(begin, first_ids.end(),
-                                     (request.day + 1) * 1440, by_departure);
 
     // считаем все найденные маршруты, сохраняя только десять лучших
     result.top_routes.reserve(10);
@@ -115,8 +111,9 @@ search_result search(const lab3::schedule& timetable, const schedule_index& inde
         result.top_routes.insert(position, std::move(candidate));
     };
 
-    for (auto it = begin; it != end; ++it) {
-        const auto first_flight = timetable.get(*it);
+    // каждый вызов обрабатывает только свой диапазон и изменяет только свой result
+    for (const auto id : first_ids) {
+        const auto first_flight = timetable.get(id);
         if (first_flight.to == request.to) {
             add_route({first_flight.base_price, first_flight.arr - first_flight.dep,
                        {first_flight.id}});
@@ -171,6 +168,24 @@ search_result search(const lab3::schedule& timetable, const schedule_index& inde
         }
     }
     return result;
+}
+
+search_result search(const lab3::schedule& timetable, const schedule_index& index, const query& request) {
+    const auto source = index.departures.find(request.from);
+    if (source == index.departures.end() || request.from == request.to) {
+        return {};
+    }
+    const auto& first_ids = source->second;
+    const auto by_departure = [&index](int32_t id, int32_t time) {
+        return index.departure_times[id] < time;
+    };
+    const auto begin = std::lower_bound(first_ids.begin(), first_ids.end(),
+                                       request.day * 1440, by_departure);
+    const auto end = std::lower_bound(begin, first_ids.end(),
+                                     (request.day + 1) * 1440, by_departure);
+
+    // пока последовательно обрабатываем весь диапазон подходящих первых рейсов
+    return search_range(timetable, index, request, std::span<const int32_t>(begin, end));
 }
 
 int main(int argc, char* argv[]) {
