@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <exception>
 #include <iostream>
@@ -60,7 +61,7 @@ int main(int argc, char* argv[]) {
             departures[flight.from].push_back(id);
         }
 
-        // Внутри каждого аэропорта упорядочиваем рейсы по времени вылета
+        // внутри каждого аэропорта упорядочиваем рейсы по времени вылета
         for (auto& [airport, ids] : departures) {
             std::sort(ids.begin(), ids.end(), [&departure_times](int32_t a, int32_t b) {
                 const auto dep_a = departure_times[a];
@@ -70,6 +71,18 @@ int main(int argc, char* argv[]) {
                 }
                 return a < b;
             });
+        }
+
+        // группируем рейсы по назначению и отправлению, сохраняя порядок вылетов
+        // с помощью двойной мапы [куда][откуда]<вектор номеров таких рейсов>
+        std::unordered_map<std::string,
+                           std::unordered_map<std::string, std::vector<int32_t>>> flights_to;
+        flights_to.reserve(timetable.n_airports);
+        for (const auto& [from, ids] : departures) {
+            for (const auto id : ids) {
+                const auto flight = timetable.get(id);
+                flights_to[flight.to][from].push_back(id);
+            }
         }
 
         std::cout << "indexed_airports=" << departures.size()
@@ -82,6 +95,8 @@ int main(int argc, char* argv[]) {
         }
 
         // для первого запроса выбираем вылеты из DYX в день 1
+        const auto search_start = std::chrono::steady_clock::now();
+        const auto& flights_to_cdg = flights_to.at("CDG");
         const int day = 1;
         const auto by_departure = [&departure_times](int32_t id, int32_t time) {
             return departure_times[id] < time;
@@ -150,8 +165,8 @@ int main(int argc, char* argv[]) {
                     continue;
                 }
 
-                const auto second_airport = departures.find(second_flight.to);
-                if (second_airport == departures.end()) {
+                const auto second_airport = flights_to_cdg.find(second_flight.to);
+                if (second_airport == flights_to_cdg.end()) {
                     continue;
                 }
                 const auto& third_ids = second_airport->second;
@@ -161,16 +176,18 @@ int main(int argc, char* argv[]) {
                                                         second_flight.arr + 361, by_departure);
                 for (auto third = third_begin; third != third_end; ++third) {
                     const auto third_flight = timetable.get(*third);
-                    if (third_flight.to == "CDG") {
-                        add_route({first_flight.base_price + second_flight.base_price
-                                       + third_flight.base_price,
-                                   third_flight.arr - first_flight.dep,
-                                   {first_flight.id, second_flight.id, third_flight.id}});
-                    }
+                    add_route({first_flight.base_price + second_flight.base_price
+                                   + third_flight.base_price,
+                               third_flight.arr - first_flight.dep,
+                               {first_flight.id, second_flight.id, third_flight.id}});
                 }
             }
         }
 
+        const auto search_end = std::chrono::steady_clock::now();
+        std::cerr << "search_ms="
+                  << std::chrono::duration_cast<std::chrono::milliseconds>(search_end - search_start).count()
+                  << '\n';
         std::cout << "direct_count=" << direct_count
                   << " one_stop_count=" << one_stop_count
                   << " two_stop_count=" << route_count - direct_count - one_stop_count
