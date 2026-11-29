@@ -2,33 +2,28 @@ package lab3.stage1.sequence;
 
 import lab3.Schedule;
 import lab3.stage1.RouteSearch;
-import lab3.stage1.ScheduleIndex;
+import lab3.stage1.Search;
 import lab3.stage1.SearchResult;
 
 import java.util.List;
 
-public class SeqSearch {
+public class SeqSearch implements Search {
 
-    private final Schedule schedule;
-    private final ScheduleIndex scheduleIndex;
     private final RouteSearch routeSearch;
 
     public SeqSearch(Schedule schedule) {
-        this.schedule = schedule;
-        this.scheduleIndex = new ScheduleIndex(schedule);
-        this.routeSearch = new RouteSearch(schedule, scheduleIndex);
+        this.routeSearch = new RouteSearch(schedule);
     }
 
+    @Override
     public SearchResult search(String from, String to, int day) {
-        int fromId = schedule.airportId(from);
-        int toId = schedule.airportId(to);
-        if (fromId < 0 || toId < 0 || fromId == toId) {
+        var prepared = routeSearch.prepareQuery(from, to, day);
+        if (prepared.isEmpty()) {
             return new SearchResult(0, List.of());
         }
 
-        int dayStart = day * 1440;
-        List<Integer> firstFlights = scheduleIndex.departuresBetween(fromId, dayStart, dayStart + 1440);
-
-        return routeSearch.searchRange(firstFlights, 0, firstFlights.size(), fromId, toId);
+        var query = prepared.get();
+        List<Integer> firstFlights = query.firstFlights();
+        return routeSearch.searchRange(firstFlights, 0, firstFlights.size(), query.fromId(), query.toId());
     }
 }

@@ -1,4 +1,4 @@
-package lab3.stage1.parallel;
+package lab3.stage1.parallel.fixed;
 
 import lab3.Schedule;
 import lab3.stage1.Stage1TestRunner;
@@ -32,7 +32,7 @@ public class FixedThreadPoolSearchTest {
         Path data = Path.of("lab3/data");
         Schedule schedule = Schedule.open(data.resolve("schedule.bin"));
         try (var search = new FixedThreadPoolSearch(schedule, threads, chunkSize)) {
-            Stage1TestRunner.runToFile(data.resolve("queries.txt"), search::search, warmupPasses,
+            Stage1TestRunner.runToFile(data.resolve("queries.txt"), search, warmupPasses,
                     data.resolve("parallel").resolve("fixed"), fileName, queryNumber);
         }
     }

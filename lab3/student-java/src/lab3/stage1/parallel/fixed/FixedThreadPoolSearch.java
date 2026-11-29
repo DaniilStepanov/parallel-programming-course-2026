@@ -1,8 +1,8 @@
-package lab3.stage1.parallel;
+package lab3.stage1.parallel.fixed;
 
 import lab3.Schedule;
 import lab3.stage1.RouteSearch;
-import lab3.stage1.ScheduleIndex;
+import lab3.stage1.Search;
 import lab3.stage1.SearchResult;
 
 import java.util.ArrayList;
@@ -13,10 +13,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-public class FixedThreadPoolSearch implements AutoCloseable {
+public class FixedThreadPoolSearch implements AutoCloseable, Search {
 
-    private final Schedule schedule;
-    private final ScheduleIndex scheduleIndex;
     private final RouteSearch routeSearch;
     private final int chunkSize;
     private final ExecutorService workers;
@@ -25,28 +23,26 @@ public class FixedThreadPoolSearch implements AutoCloseable {
         if (poolSize <= 0 || chunkSize <= 0) {
             throw new IllegalArgumentException("Размер пула и размер порции должны быть положительными");
         }
-        this.schedule = schedule;
-        this.scheduleIndex = new ScheduleIndex(schedule);
-        this.routeSearch = new RouteSearch(schedule, scheduleIndex);
+        this.routeSearch = new RouteSearch(schedule);
         this.chunkSize = chunkSize;
         this.workers = Executors.newFixedThreadPool(poolSize);
     }
 
+    @Override
     public SearchResult search(String from, String to, int day) {
-        int fromId = schedule.airportId(from);
-        int toId = schedule.airportId(to);
-        if (fromId < 0 || toId < 0 || fromId == toId) {
+        var prepared = routeSearch.prepareQuery(from, to, day);
+        if (prepared.isEmpty()) {
             return new SearchResult(0, List.of());
         }
-        int dayStart = day * 1440;
-        List<Integer> firstFlights = scheduleIndex.departuresBetween(fromId, dayStart, dayStart + 1440);
 
+        var query = prepared.get();
+        List<Integer> firstFlights = query.firstFlights();
         List<Callable<SearchResult>> tasks = new ArrayList<>();
         for (int start = 0; start < firstFlights.size();) {
             int fromIndex = start;
             int toIndex = start + Math.min(chunkSize, firstFlights.size() - start);
 
-            tasks.add(() -> routeSearch.searchRange(firstFlights, fromIndex, toIndex, fromId, toId));
+            tasks.add(() -> routeSearch.searchRange(firstFlights, fromIndex, toIndex, query.fromId(), query.toId()));
             start = toIndex;
         }
 

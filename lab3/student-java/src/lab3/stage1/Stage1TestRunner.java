@@ -68,13 +68,13 @@ public final class Stage1TestRunner {
     private static void runQueries(List<Query> queries, Search search, int warmupPasses, Appendable output) throws IOException {
         for (int pass = 0; pass < warmupPasses; pass++) {
             for (Query query : queries) {
-                search.run(query.from(), query.to(), query.day());
+                search.search(query.from(), query.to(), query.day());
             }
         }
 
         for (Query query : queries) {
             long start = System.nanoTime();
-            SearchResult result = search.run(query.from(), query.to(), query.day());
+            SearchResult result = search.search(query.from(), query.to(), query.day());
             long elapsedMillis = (System.nanoTime() - start) / 1_000_000;
             output.append("Q%d %s %s %d count=%d ms=%d%n".formatted(
                     query.number(), query.from(), query.to(), query.day(), result.count(), elapsedMillis));
@@ -87,11 +87,6 @@ public final class Stage1TestRunner {
     public static String formatRoute(Route route) {
         String flightIds = route.flightIds().stream().map(Object::toString).collect(Collectors.joining("-"));
         return "%d %d %s".formatted(route.price(), route.duration(), flightIds);
-    }
-
-    @FunctionalInterface
-    public interface Search {
-        SearchResult run(String from, String to, int day);
     }
 
     private record Query(int number, String from, String to, int day) {

@@ -36,7 +36,7 @@ public class SeqTest {
         if (checkOnly) {
             checkQ1(search, data.resolve("expected-stage1.txt"));
         } else {
-            Stage1TestRunner.runToFile(data.resolve("queries.txt"), search::search, warmupPasses,
+            Stage1TestRunner.runToFile(data.resolve("queries.txt"), search, warmupPasses,
                     outputDirectory, fileName, queryNumber);
         }
     }

@@ -5,10 +5,12 @@ import lab3.Schedule;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.PriorityQueue;
 
 public class RouteSearch {
 
+    private static final int MINUTES_PER_DAY = 1440;
     private static final int TOP_LIMIT = 10;
     private static final Comparator<Route> ROUTE_ORDER = Comparator.comparingInt(Route::price)
             .thenComparingInt(Route::duration)
@@ -17,11 +19,29 @@ public class RouteSearch {
     private final Schedule schedule;
     private final ScheduleIndex scheduleIndex;
 
+    public RouteSearch(Schedule schedule) {
+        this(schedule, new ScheduleIndex(schedule));
+    }
+
     public RouteSearch(Schedule schedule, ScheduleIndex scheduleIndex) {
         this.schedule = schedule;
         this.scheduleIndex = scheduleIndex;
     }
 
+    public record PreparedQuery(int fromId, int toId, List<Integer> firstFlights) {
+    }
+
+    public Optional<PreparedQuery> prepareQuery(String from, String to, int day) {
+        int fromId = schedule.airportId(from);
+        int toId = schedule.airportId(to);
+        if (fromId < 0 || toId < 0 || fromId == toId) {
+            return Optional.empty();
+        }
+
+        int dayStart = day * MINUTES_PER_DAY;
+        List<Integer> firstFlights = scheduleIndex.departuresBetween(fromId, dayStart, dayStart + MINUTES_PER_DAY);
+        return Optional.of(new PreparedQuery(fromId, toId, firstFlights));
+    }
 
     public SearchResult searchRange(List<Integer> firstFlights, int start, int end, int fromId, int toId) {
 
