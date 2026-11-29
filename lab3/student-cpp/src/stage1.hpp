@@ -34,6 +34,12 @@ struct search_result {
     std::vector<route> top_routes;
 };
 
+struct worker_stats {
+    std::size_t first_flights = 0;
+    std::uint64_t routes = 0;
+    double work_ms = 0.0;
+};
+
 bool better_route(const route& a, const route& b);
 
 // объединяем результаты непересекающихся диапазонов первых рейсов
@@ -51,4 +57,5 @@ search_result search_sequential(const lab3::schedule& timetable, const schedule_
                                 const query& request);
 
 search_result search_static(const lab3::schedule& timetable, const schedule_index& index,
-                            const query& request, std::size_t thread_count);
+                            const query& request, std::size_t thread_count,
+                            std::vector<worker_stats>* stats = nullptr);

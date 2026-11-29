@@ -12,16 +12,19 @@
 int main(int argc, char* argv[]) {
     if (argc < 3) {
         std::cerr << "Usage: " << argv[0]
-                  << " <schedule.bin> <queries.txt> [--impl seq|static] [--threads N]\n";
+                  << " <schedule.bin> <queries.txt> [--impl seq|static] [--threads N] [--stats]\n";
         return 1;
     }
 
     try {
         std::string implementation = "seq";
         std::size_t thread_count = 1;
+        bool show_stats = false;
         for (int i = 3; i < argc; ++i) {
             const std::string option = argv[i];
-            if (option == "--impl" && i + 1 < argc) {
+            if (option == "--stats") {
+                show_stats = true;
+            } else if (option == "--impl" && i + 1 < argc) {
                 implementation = argv[++i];
             } else if (option == "--threads" && i + 1 < argc) {
                 const std::string value = argv[++i];
@@ -62,15 +65,20 @@ int main(int argc, char* argv[]) {
         double total_search_ms = 0.0;
         for (std::size_t i = 0; i < queries.size(); ++i) {
             const auto& current = queries[i];
+            std::vector<worker_stats> stats;
             // измеряем только поиск одного запроса, без индексов и вывода
             const auto search_start = std::chrono::steady_clock::now();
             const auto result = implementation == "seq"
                 ? search_sequential(timetable, index, current)
-                : search_static(timetable, index, current, thread_count);
+                : search_static(timetable, index, current, thread_count, show_stats ? &stats : nullptr);
             const auto search_end = std::chrono::steady_clock::now();
 
             const auto ms = std::chrono::duration<double, std::milli>(search_end - search_start).count();
             total_search_ms += ms;
+            if (show_stats && implementation == "seq") {
+                // в последовательном режиме всю работу выполняет главный поток
+                stats.push_back({select_first_flights(index, current).size(), result.count, ms});
+            }
 
             std::cout << 'Q' << i + 1 << ' ' << current.from << ' ' << current.to << ' '
                       << current.day << " count=" << result.count << " ms=" << ms << '\n';
@@ -86,6 +94,12 @@ int main(int argc, char* argv[]) {
                 std::cout << '\n';
             }
             std::cout.flush();
+            for (std::size_t k = 0; k < stats.size(); ++k) {
+                std::cerr << "worker_stats Q" << i + 1 << " worker=" << k
+                          << " first_flights=" << stats[k].first_flights
+                          << " routes=" << stats[k].routes
+                          << " work_ms=" << stats[k].work_ms << '\n';
+            }
         }
         std::cerr << "total_search_ms=" << total_search_ms << '\n';
     } catch (const std::exception& error) {
