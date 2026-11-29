@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -35,7 +36,12 @@ struct search_result {
 
 bool better_route(const route& a, const route& b);
 
+// объединяем результаты непересекающихся диапазонов первых рейсов
+search_result merge_results(const search_result& left, const search_result& right);
+
 schedule_index build_index(const lab3::schedule& timetable);
+
+std::span<const int32_t> select_first_flights(const schedule_index& index, const query& request);
 
 // first_ids содержит только первые рейсы из нужного аэропорта в нужный день
 search_result search_range(const lab3::schedule& timetable, const schedule_index& index,
@@ -43,3 +49,6 @@ search_result search_range(const lab3::schedule& timetable, const schedule_index
 
 search_result search_sequential(const lab3::schedule& timetable, const schedule_index& index,
                                 const query& request);
+
+search_result search_static(const lab3::schedule& timetable, const schedule_index& index,
+                            const query& request, std::size_t thread_count);

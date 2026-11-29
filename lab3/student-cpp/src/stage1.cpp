@@ -10,12 +10,35 @@
 #include "stage1.hpp"
 
 int main(int argc, char* argv[]) {
-    if (argc != 3) {
-        std::cerr << "Usage: " << argv[0] << " <schedule.bin> <queries.txt>\n";
+    if (argc < 3) {
+        std::cerr << "Usage: " << argv[0]
+                  << " <schedule.bin> <queries.txt> [--impl seq|static] [--threads N]\n";
         return 1;
     }
 
     try {
+        std::string implementation = "seq";
+        std::size_t thread_count = 1;
+        for (int i = 3; i < argc; ++i) {
+            const std::string option = argv[i];
+            if (option == "--impl" && i + 1 < argc) {
+                implementation = argv[++i];
+            } else if (option == "--threads" && i + 1 < argc) {
+                const std::string value = argv[++i];
+                std::size_t parsed = 0;
+                const int count = std::stoi(value, &parsed);
+                if (parsed != value.size() || count <= 0) {
+                    throw std::invalid_argument("--threads must be a positive integer");
+                }
+                thread_count = static_cast<std::size_t>(count);
+            } else {
+                throw std::invalid_argument("unknown or incomplete option: " + option);
+            }
+        }
+        if (implementation != "seq" && implementation != "static") {
+            throw std::invalid_argument("unknown implementation: " + implementation);
+        }
+
         std::ifstream input(argv[2]);
         if (!input) {
             throw std::runtime_error("cannot open " + std::string(argv[2]));
@@ -41,7 +64,9 @@ int main(int argc, char* argv[]) {
             const auto& current = queries[i];
             // измеряем только поиск одного запроса, без индексов и вывода
             const auto search_start = std::chrono::steady_clock::now();
-            const auto result = search_sequential(timetable, index, current);
+            const auto result = implementation == "seq"
+                ? search_sequential(timetable, index, current)
+                : search_static(timetable, index, current, thread_count);
             const auto search_end = std::chrono::steady_clock::now();
 
             const auto ms = std::chrono::duration<double, std::milli>(search_end - search_start).count();

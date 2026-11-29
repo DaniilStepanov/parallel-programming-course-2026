@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <iterator>
 #include <tuple>
 #include <utility>
 
@@ -8,6 +9,21 @@
 bool better_route(const route& a, const route& b) {
     return std::tie(a.price, a.duration, a.flight_ids)
          < std::tie(b.price, b.duration, b.flight_ids);
+}
+
+search_result merge_results(const search_result& left, const search_result& right) {
+    search_result result;
+    result.count = left.count + right.count;
+
+    // оба локальных top-10 уже отсортированы от лучшего маршрута к худшему
+    result.top_routes.reserve(left.top_routes.size() + right.top_routes.size());
+    std::merge(left.top_routes.begin(), left.top_routes.end(),
+               right.top_routes.begin(), right.top_routes.end(),
+               std::back_inserter(result.top_routes), better_route);
+    if (result.top_routes.size() > 10) {
+        result.top_routes.resize(10);
+    }
+    return result;
 }
 
 schedule_index build_index(const lab3::schedule& timetable) {
@@ -44,6 +60,20 @@ schedule_index build_index(const lab3::schedule& timetable) {
         }
     }
     return index;
+}
+
+std::span<const int32_t> select_first_flights(const schedule_index& index, const query& request) {
+    const auto source = index.departures.find(request.from);
+    if (source == index.departures.end() || request.from == request.to) {
+        return {};
+    }
+    const auto& ids = source->second;
+    const auto by_departure = [&index](int32_t id, int32_t time) {
+        return index.departure_times[id] < time;
+    };
+    const auto begin = std::lower_bound(ids.begin(), ids.end(), request.day * 1440, by_departure);
+    const auto end = std::lower_bound(begin, ids.end(), (request.day + 1) * 1440, by_departure);
+    return std::span<const int32_t>(begin, end);
 }
 
 // first_ids содержит только первые рейсы из нужного аэропорта в нужный день
@@ -134,4 +164,3 @@ search_result search_range(const lab3::schedule& timetable, const schedule_index
     }
     return result;
 }
-
