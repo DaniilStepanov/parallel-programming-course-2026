@@ -5,6 +5,7 @@
 #include <string>
 #include <tuple>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "schedule.hpp"
@@ -14,6 +15,12 @@ struct route {
     int32_t duration;
     std::vector<int32_t> flight_ids;
 };
+
+// сравниваем сначала цену, затем время в пути и последовательность номеров рейсов
+bool better_route(const route& a, const route& b) {
+    return std::tie(a.price, a.duration, a.flight_ids)
+         < std::tie(b.price, b.duration, b.flight_ids);
+}
 
 int main(int argc, char* argv[]) {
     if (argc != 2) {
@@ -83,14 +90,32 @@ int main(int argc, char* argv[]) {
         const auto end = std::lower_bound(begin, dyx_ids.end(), (day + 1) * 1440, by_departure);
         std::cout << "DYX day=" << day << " first_flights=" << end - begin << '\n';
 
-        // собираем маршруты из одного или двух рейсов
-        std::vector<route> routes;
-        std::size_t direct_count = 0;
+        // считаем все найденные маршруты, сохраняя только десять лучших
+        std::uint64_t route_count = 0;
+        std::uint64_t direct_count = 0;
+        std::uint64_t one_stop_count = 0;
+        std::vector<route> top_routes;
+        top_routes.reserve(10);
+        const auto add_route = [&route_count, &top_routes](route candidate) {
+            ++route_count;
+            if (top_routes.size() == 10) {
+                if (!better_route(candidate, top_routes.back())) {
+                    return;
+                }
+                top_routes.pop_back();
+            }
+
+            // поддерживаем порядок от лучшего маршрута к худшему
+            const auto position = std::lower_bound(top_routes.begin(), top_routes.end(),
+                                                   candidate, better_route);
+            top_routes.insert(position, std::move(candidate));
+        };
+
         for (auto it = begin; it != end; ++it) {
             const auto first_flight = timetable.get(*it);
             if (first_flight.to == "CDG") {
-                routes.push_back({first_flight.base_price, first_flight.arr - first_flight.dep,
-                                  {first_flight.id}});
+                add_route({first_flight.base_price, first_flight.arr - first_flight.dep,
+                           {first_flight.id}});
                 ++direct_count;
                 continue;
             }
@@ -113,25 +138,45 @@ int main(int argc, char* argv[]) {
             for (auto next = next_begin; next != next_end; ++next) {
                 const auto second_flight = timetable.get(*next);
                 if (second_flight.to == "CDG") {
-                    routes.push_back({first_flight.base_price + second_flight.base_price,
-                                      second_flight.arr - first_flight.dep,
-                                      {first_flight.id, second_flight.id}});
+                    add_route({first_flight.base_price + second_flight.base_price,
+                               second_flight.arr - first_flight.dep,
+                               {first_flight.id, second_flight.id}});
+                    ++one_stop_count;
+                    continue;
+                }
+
+                // аэропорт второй пересадки должен отличаться от уже посещённых
+                if (second_flight.to == "DYX" || second_flight.to == first_flight.to) {
+                    continue;
+                }
+
+                const auto second_airport = departures.find(second_flight.to);
+                if (second_airport == departures.end()) {
+                    continue;
+                }
+                const auto& third_ids = second_airport->second;
+                const auto third_begin = std::lower_bound(third_ids.begin(), third_ids.end(),
+                                                          second_flight.arr + 60, by_departure);
+                const auto third_end = std::lower_bound(third_begin, third_ids.end(),
+                                                        second_flight.arr + 361, by_departure);
+                for (auto third = third_begin; third != third_end; ++third) {
+                    const auto third_flight = timetable.get(*third);
+                    if (third_flight.to == "CDG") {
+                        add_route({first_flight.base_price + second_flight.base_price
+                                       + third_flight.base_price,
+                                   third_flight.arr - first_flight.dep,
+                                   {first_flight.id, second_flight.id, third_flight.id}});
+                    }
                 }
             }
         }
 
-        // сравниваем сначала цену, затем время в пути и последовательность номеров рейсов
-        std::sort(routes.begin(), routes.end(),
-                  [](const route& a, const route& b) {
-                      return std::tie(a.price, a.duration, a.flight_ids)
-                           < std::tie(b.price, b.duration, b.flight_ids);
-                  });
-
         std::cout << "direct_count=" << direct_count
-                  << " one_stop_count=" << routes.size() - direct_count
-                  << " routes_count=" << routes.size() << '\n';
-        for (std::size_t i = 0; i < routes.size() && i < 10; ++i) {
-            const auto& result = routes[i];
+                  << " one_stop_count=" << one_stop_count
+                  << " two_stop_count=" << route_count - direct_count - one_stop_count
+                  << " routes_count=" << route_count << '\n';
+        for (std::size_t i = 0; i < top_routes.size(); ++i) {
+            const auto& result = top_routes[i];
             std::cout << "  " << result.price << ' ' << result.duration << ' ';
             for (std::size_t j = 0; j < result.flight_ids.size(); ++j) {
                 if (j != 0) {
