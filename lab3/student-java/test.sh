@@ -3,17 +3,20 @@ set -eu
 
 usage() {
   cat <<'EOF'
-Запуск: test.sh [seq|pool|pool-scale|pool-chunks|forkjoin|all]
+Запуск: test.sh [seq|pool|pool-scale|pool-chunks|forkjoin|forkjoin-scale|forkjoin-thresholds|all]
         test.sh seq Qn [outputDirectory [outputFile [warmupPasses]]]
         test.sh pool Qn [threads [chunkSize [warmupPasses [outputFile]]]]
-Выбор запроса: Q1–Q20. Короткие формы: seq-q1, pool-q6 и т. д.
+        test.sh forkjoin Qn [parallelism [threshold [warmupPasses [outputFile]]]]
+Выбор запроса: Q1–Q20. Короткие формы: seq-q1, pool-q6, forkjoin-q6.
 
   seq          Последовательная серия с проверкой → lab3/data/seq
   pool         Обе серии для фиксированного пула → lab3/data/parallel/fixed
   pool-scale   Число потоков от 1 до 24, порция 1
   pool-chunks  Размер порции от 1 до 32, 12 потоков
-  forkjoin     Прогоны Fork/Join → lab3/data/parallel/forkJoin
-  all          Последовательная база и обе серии пула (по умолчанию)
+  forkjoin     Обе серии Fork/Join → lab3/data/parallel/forkJoin
+  forkjoin-scale       Число потоков от 1 до 24, порог деления 1
+  forkjoin-thresholds  Порог деления от 1 до 32, 12 потоков
+  all          Последовательная база и серии обоих пулов (по умолчанию)
 EOF
 }
 
@@ -23,20 +26,15 @@ usage_error() {
   exit 2
 }
 
-run_forkjoin() {
-  printf '%s\n' 'Версия Fork/Join ещё не реализована. Каталог для её результатов: lab3/data/parallel/forkJoin.' >&2
-  return 1
-}
-
 mode=${1-all}
 query=
 if [ "$#" -gt 0 ]; then shift; fi
 case "$mode" in
-  seq-q*|seq-Q*|pool-q*|pool-Q*)
+  seq-q*|seq-Q*|pool-q*|pool-Q*|forkjoin-q*|forkjoin-Q*)
     query=${mode#*-}
     mode="${mode%%-*}-query"
     ;;
-  seq|pool)
+  seq|pool|forkjoin)
     if [ "$#" -gt 0 ]; then
       query=$1
       mode="$mode-query"
@@ -46,7 +44,7 @@ case "$mode" in
 esac
 
 case "$mode" in
-  seq-query|pool-query)
+  seq-query|pool-query|forkjoin-query)
     case "$query" in q*) query="Q${query#q}" ;; esac
     case "$query" in
       Q[1-9]|Q1[0-9]|Q20) query_number=${query#Q} ;;
@@ -59,8 +57,7 @@ case "$mode" in
 esac
 
 case "$mode" in
-  seq|pool|pool-scale|pool-chunks|seq-query|pool-query|all) ;;
-  forkjoin) run_forkjoin; exit ;;
+  seq|pool|pool-scale|pool-chunks|forkjoin|forkjoin-scale|forkjoin-thresholds|seq-query|pool-query|forkjoin-query|all) ;;
   -h|--help|help) usage; exit ;;
   *) usage_error "Неизвестный режим: $mode" ;;
 esac
@@ -81,6 +78,8 @@ fi
 
 bash lab3/student-java/build.sh
 tag=$(date +%Y-%m-%d-%H-%M-%S)
+fixed_runner=lab3.stage1.parallel.fixed.FixedThreadPoolSearchTest
+forkjoin_runner=lab3.stage1.parallel.forkJoin.ForkJoinRouteSearchTest
 
 # Пять прогонов последовательной базы, один проход прогрева в каждом
 run_seq() {
@@ -93,34 +92,42 @@ run_seq() {
   done
 }
 
-# Пять прогонов пула для заданного числа потоков и размера порции
-run_pool() {
-  local threads=$1 chunk=$2 r
+# Пять прогонов для заданного числа потоков и размера задачи
+run_parallel_trials() {
+  local runner=$1 prefix=$2 threads=$3 size=$4 r
   for r in 1 2 3 4 5; do
-    java -Xmx2g -cp lab3/student-java/out \
-      lab3.stage1.parallel.FixedThreadPoolSearchTest \
-      "$threads" "$chunk" 1 "pool-${threads}t-${chunk}c-$tag-r$r.txt"
+    java -Xmx2g -cp lab3/student-java/out "$runner" \
+      "$threads" "$size" 1 "$prefix-${threads}t-${size}c-$tag-r$r.txt"
   done
 }
 
-run_pool_scaling() {
-  local threads
+run_pool() {
+  run_parallel_trials "$fixed_runner" pool "$@"
+}
+
+run_forkjoin() {
+  run_parallel_trials "$forkjoin_runner" forkjoin "$@"
+}
+
+run_scaling() {
+  local run_model=$1 threads
   for threads in 1 2 4 8 12 24; do
-    run_pool "$threads" 1
+    "$run_model" "$threads" 1
   done
 }
 
-run_pool_chunks() {
-  local chunk
-  for chunk in "$@"; do
-    run_pool 12 "$chunk"
+run_sizes() {
+  local run_model=$1 size
+  shift
+  for size in "$@"; do
+    "$run_model" 12 "$size"
   done
 }
 
-run_pool_experiments() {
-  run_pool_scaling
+run_parallel_experiments() {
+  run_scaling "$1"
   # Конфигурация 12 потоков × 1 уже измерена в предыдущей серии.
-  run_pool_chunks 2 4 8 16 32
+  run_sizes "$1" 2 4 8 16 32
 }
 
 check_query() (
@@ -145,20 +152,26 @@ run_seq_query() {
   check_query "$query" "$output_dir/$file_name"
 }
 
-run_pool_query() {
-  local threads="${1-12}" chunk="${2-1}" warmup="${3-1}"
-  local file_name="${4-pool-q$query_number-${threads}t-${chunk}c-$tag.txt}"
-  java -Xmx2g -cp lab3/student-java/out \
-    lab3.stage1.parallel.FixedThreadPoolSearchTest "$threads" "$chunk" "$warmup" "$file_name" "$query_number"
-  check_query "$query" "lab3/data/parallel/fixed/$file_name"
+run_parallel_query() {
+  local runner=$1 prefix=$2 output_dir=$3
+  shift 3
+  local threads="${1-12}" size="${2-1}" warmup="${3-1}"
+  local file_name="${4-$prefix-q$query_number-${threads}t-${size}c-$tag.txt}"
+  java -Xmx2g -cp lab3/student-java/out "$runner" \
+    "$threads" "$size" "$warmup" "$file_name" "$query_number"
+  check_query "$query" "$output_dir/$file_name"
 }
 
 case "$mode" in
   seq) run_seq ;;
-  pool) run_pool_experiments ;;
-  pool-scale) run_pool_scaling ;;
-  pool-chunks) run_pool_chunks 1 2 4 8 16 32 ;;
+  pool) run_parallel_experiments run_pool ;;
+  pool-scale) run_scaling run_pool ;;
+  pool-chunks) run_sizes run_pool 1 2 4 8 16 32 ;;
+  forkjoin) run_parallel_experiments run_forkjoin ;;
+  forkjoin-scale) run_scaling run_forkjoin ;;
+  forkjoin-thresholds) run_sizes run_forkjoin 1 2 4 8 16 32 ;;
   seq-query) run_seq_query "$@" ;;
-  pool-query) run_pool_query "$@" ;;
-  all) run_seq; run_pool_experiments ;;
+  pool-query) run_parallel_query "$fixed_runner" pool lab3/data/parallel/fixed "$@" ;;
+  forkjoin-query) run_parallel_query "$forkjoin_runner" forkjoin lab3/data/parallel/forkJoin "$@" ;;
+  all) run_seq; run_parallel_experiments run_pool; run_parallel_experiments run_forkjoin ;;
 esac
