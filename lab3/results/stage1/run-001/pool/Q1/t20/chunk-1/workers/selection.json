@@ -1,0 +1,12 @@
+{
+  "impl": "pool",
+  "query": 1,
+  "threads": 20,
+  "chunk": 1,
+  "output_query": 4,
+  "query_ms": 687.122,
+  "median_with_stats_ms": 687.122,
+  "first_flights": 38,
+  "route_count": 225302318,
+  "rule": "измеряемый повтор, ближайший к медиане времени со статистикой"
+}

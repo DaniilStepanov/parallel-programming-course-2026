@@ -1,0 +1,18 @@
+{
+  "kind": "correctness",
+  "config": {
+    "impl": "pool",
+    "threads": 20,
+    "chunk": 1
+  },
+  "fingerprint": "9587b2d30bbaa2e69816a1312439a124e213637079600f6d582edc02451c4a3f",
+  "status": "complete",
+  "started_at": "2026-11-30T20:37:32+03:00",
+  "completed_at": "2026-11-30T20:37:45+03:00",
+  "artifacts": {
+    "command.json": "62b5b6362512c784e5ab34b4f1aff3624d383bf08aa8ff28347641918b0d149e",
+    "stdout.txt": "7b8ac5355d45d6ecc73f137c4e164660f7879ac25e758ee92f3ae7670ffe630c",
+    "stderr.txt": "e015624d82d91e9c155ad5093e0867aa1be28717350e8e8a64c49f72ccfdbc5b",
+    "checker.txt": "8db2aa5c5a8fa385cd92ce7ebdb3dd46b46ae19ccbc2831650d50aad66081b69"
+  }
+}

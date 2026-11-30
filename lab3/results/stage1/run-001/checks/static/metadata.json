@@ -1,0 +1,18 @@
+{
+  "kind": "correctness",
+  "config": {
+    "impl": "static",
+    "threads": 20,
+    "chunk": 0
+  },
+  "fingerprint": "9587b2d30bbaa2e69816a1312439a124e213637079600f6d582edc02451c4a3f",
+  "status": "complete",
+  "started_at": "2026-11-30T20:37:16+03:00",
+  "completed_at": "2026-11-30T20:37:32+03:00",
+  "artifacts": {
+    "command.json": "4a6d3705f3794499ed6b9ae1d08c2c8e95c7076590846e1a52d3f2e601d3402b",
+    "stdout.txt": "ff360310836e7b805aa9dde0a52b228d216462c9b48470636db7444d0ba53e3e",
+    "stderr.txt": "913775f97f8805f669c55565969bdf28d33911e4be847557833d3485b015ad3b",
+    "checker.txt": "8db2aa5c5a8fa385cd92ce7ebdb3dd46b46ae19ccbc2831650d50aad66081b69"
+  }
+}

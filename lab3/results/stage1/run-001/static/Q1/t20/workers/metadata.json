@@ -1,0 +1,21 @@
+{
+  "kind": "workers",
+  "config": {
+    "impl": "static",
+    "query": 1,
+    "threads": 20,
+    "chunk": 0
+  },
+  "fingerprint": "9587b2d30bbaa2e69816a1312439a124e213637079600f6d582edc02451c4a3f",
+  "status": "complete",
+  "started_at": "2026-11-30T20:55:13+03:00",
+  "completed_at": "2026-11-30T20:55:20+03:00",
+  "artifacts": {
+    "queries.txt": "517c1b2f997a0cd4df0d3b7a05aa928839fc528d3bf42eab46e5799e8a50b59a",
+    "command.json": "fa1a12758f0bf152b648f3aab9d74e99da57403b0c7f7cdafca44db1462226d5",
+    "stdout.txt": "031d683e8e4490168737b110c27f0e4fe4b6d9f6ddc3bb510e432184e0d1b916",
+    "stderr.txt": "38e6a0ad7e3e1bab3fc94c668346de04cd03b27ec10848aa4e4c91e76d67e2c8",
+    "workers.csv": "b1e9bef6fe4112c73225abdc7e93be127f45593210b27863dd04889685386c20",
+    "selection.json": "53de0fb8f69a11b28cfe8f15af34128685b4c6202252d7dfbe43d745125e43d4"
+  }
+}

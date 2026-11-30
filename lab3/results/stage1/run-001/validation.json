@@ -1,0 +1,60 @@
+{
+  "status": "complete",
+  "cpus": 20,
+  "thread_grid": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    20,
+    40
+  ],
+  "queries": [
+    1,
+    2,
+    6,
+    11
+  ],
+  "warmup": 1,
+  "repeats": 5,
+  "chunk_values": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32
+  ],
+  "selected_chunk": 1,
+  "timing_configurations": 65,
+  "correctness": {
+    "seq": "20/20",
+    "static": "20/20",
+    "pool": "20/20"
+  },
+  "required_graphs": 7,
+  "captions_per_graph": {
+    "speedup-Q1": 3,
+    "speedup-Q2": 3,
+    "speedup-Q6": 3,
+    "speedup-Q11": 3,
+    "chunks": 3,
+    "workers-simple": 2,
+    "workers-fastest": 2
+  },
+  "worker_comparison": {
+    "simple": {
+      "impl": "static",
+      "query": 1,
+      "threads": 20,
+      "chunk": 0
+    },
+    "fastest": {
+      "impl": "pool",
+      "query": 1,
+      "threads": 20,
+      "chunk": 1
+    }
+  }
+}

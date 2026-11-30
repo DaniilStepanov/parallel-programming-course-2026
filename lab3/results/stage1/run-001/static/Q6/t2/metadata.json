@@ -1,0 +1,21 @@
+{
+  "kind": "timing",
+  "config": {
+    "impl": "static",
+    "query": 6,
+    "threads": 2,
+    "chunk": 0
+  },
+  "fingerprint": "9587b2d30bbaa2e69816a1312439a124e213637079600f6d582edc02451c4a3f",
+  "status": "complete",
+  "started_at": "2026-11-30T20:46:07+03:00",
+  "completed_at": "2026-11-30T20:46:45+03:00",
+  "artifacts": {
+    "queries.txt": "9fb0d0c3d6f8db552ba7ac624690db7101376d0db44b89110410a5128916ad79",
+    "command.json": "1ed648effab8516631bc8efc2578443d0bd7b21bb56e16a046e5ccc4c30f05f1",
+    "stdout.txt": "420d62b7b56e1d20002dd9e1a1effc0105c5a13c91652edca0b90a8eb545fdb6",
+    "stderr.txt": "7c8196d9ad4efe34556d6b4a2fab904347bf2a5e8a65fcae72f4300ea253e7f5",
+    "samples.csv": "d740f1c1a7a943c1acae93e5cd69cc7ee64995e857a68316129981aced4a2dbe",
+    "summary.csv": "d302bc6a170438b7fbb93e8135a4f37dde8884498353dd01f27a8e3ced4618c9"
+  }
+}

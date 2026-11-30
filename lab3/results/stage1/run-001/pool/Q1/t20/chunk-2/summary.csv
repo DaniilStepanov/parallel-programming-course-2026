@@ -1,0 +1,2 @@
+impl,query,threads,chunk,samples,median_ms,min_ms,max_ms
+pool,1,20,2,5,735.413,656.268,781.281

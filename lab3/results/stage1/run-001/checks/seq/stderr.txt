@@ -1,0 +1,21 @@
+worker_stats Q1 worker=0 first_flights=38 routes=225302318 work_ms=5866.07
+worker_stats Q2 worker=0 first_flights=55 routes=281088122 work_ms=7280.99
+worker_stats Q3 worker=0 first_flights=59 routes=324163107 work_ms=8722.59
+worker_stats Q4 worker=0 first_flights=68 routes=363913616 work_ms=9796.55
+worker_stats Q5 worker=0 first_flights=52 routes=314213333 work_ms=8412.2
+worker_stats Q6 worker=0 first_flights=78 routes=537313269 work_ms=14483.1
+worker_stats Q7 worker=0 first_flights=71 routes=284345235 work_ms=7472.48
+worker_stats Q8 worker=0 first_flights=56 routes=268313163 work_ms=7071.59
+worker_stats Q9 worker=0 first_flights=68 routes=322168606 work_ms=9095.66
+worker_stats Q10 worker=0 first_flights=55 routes=302165411 work_ms=8519.07
+worker_stats Q11 worker=0 first_flights=116 routes=972315 work_ms=233.009
+worker_stats Q12 worker=0 first_flights=73 routes=669262 work_ms=141.339
+worker_stats Q13 worker=0 first_flights=102 routes=876102 work_ms=210.295
+worker_stats Q14 worker=0 first_flights=106 routes=744569 work_ms=190.222
+worker_stats Q15 worker=0 first_flights=69 routes=534584 work_ms=142.972
+worker_stats Q16 worker=0 first_flights=41 routes=384838 work_ms=96.5109
+worker_stats Q17 worker=0 first_flights=81 routes=780469 work_ms=156.907
+worker_stats Q18 worker=0 first_flights=82 routes=883396 work_ms=194.103
+worker_stats Q19 worker=0 first_flights=75 routes=382250 work_ms=146.306
+worker_stats Q20 worker=0 first_flights=77 routes=702576 work_ms=182.189
+total_search_ms=88414.2

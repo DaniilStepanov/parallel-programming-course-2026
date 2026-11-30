@@ -1,3 +1,6 @@
 data/schedule.bin
 student-java/out/
 student-cpp/out/
+student-cpp/__pycache__/
+results/stage1/.runner.lock
+results/stage1/*/bin/

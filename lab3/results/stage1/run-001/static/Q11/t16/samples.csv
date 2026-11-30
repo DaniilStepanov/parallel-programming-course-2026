@@ -1,0 +1,7 @@
+query,phase,round,ms,count
+11,warmup,1,21.0658,972315
+11,measure,1,21.9279,972315
+11,measure,2,21.2003,972315
+11,measure,3,23.0012,972315
+11,measure,4,20.9037,972315
+11,measure,5,21.7153,972315

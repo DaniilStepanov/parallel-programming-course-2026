@@ -1,0 +1,40 @@
+{
+  "kind": "correctness",
+  "config": {
+    "impl": "seq",
+    "threads": 1,
+    "chunk": 0
+  },
+  "fingerprint": "9587b2d30bbaa2e69816a1312439a124e213637079600f6d582edc02451c4a3f",
+  "status": "complete",
+  "started_at": "2026-11-30T20:35:44+03:00",
+  "first_flights": {
+    "1": 38,
+    "2": 55,
+    "3": 59,
+    "4": 68,
+    "5": 52,
+    "6": 78,
+    "7": 71,
+    "8": 56,
+    "9": 68,
+    "10": 55,
+    "11": 116,
+    "12": 73,
+    "13": 102,
+    "14": 106,
+    "15": 69,
+    "16": 41,
+    "17": 81,
+    "18": 82,
+    "19": 75,
+    "20": 77
+  },
+  "completed_at": "2026-11-30T20:37:16+03:00",
+  "artifacts": {
+    "command.json": "ccd1bb31f785757e6125338e8017434cf01c98f29e042b9f6ca9bccd875ecb42",
+    "stdout.txt": "e489839c60f7693461c0fd23e6936e7811f47530b4fe0ff5137402aa3fde3af0",
+    "stderr.txt": "56ffadec661d01b8fbdb2c104e149c2a988990a83d6c17cbf44879ad037928d6",
+    "checker.txt": "8db2aa5c5a8fa385cd92ce7ebdb3dd46b46ae19ccbc2831650d50aad66081b69"
+  }
+}

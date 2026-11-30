@@ -1,0 +1,498 @@
+{
+  "schema": 1,
+  "created_at": "2026-11-30T20:35:44+03:00",
+  "status": "complete",
+  "machine": {
+    "cpus": 20,
+    "model": "13th Gen Intel(R) Core(TM) i9-13900H",
+    "platform": "Linux-7.3.4-200.fc44.x86_64-x86_64-with-glibc2.43",
+    "host": "fedora",
+    "affinity": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ],
+    "governor": "powersave"
+  },
+  "parameters": {
+    "warmup": 1,
+    "repeats": 5,
+    "queries": [
+      1,
+      2,
+      6,
+      11
+    ],
+    "grain_query": 1,
+    "chunks": [
+      1,
+      2,
+      4,
+      8,
+      16,
+      32
+    ],
+    "threads": [
+      1,
+      2,
+      4,
+      8,
+      16,
+      20,
+      40
+    ]
+  },
+  "inputs": {
+    "schedule.bin": "c0523277c3f260f3482c2947cd3e08f882904186cc79d3a20e6194a5d2e0da7d",
+    "queries.txt": "f785da0ccb4f771e300c9a04f8d81da624012a283b65a03a8f8777e62a8fd799",
+    "expected-stage1.txt": "5a37e3445fc44ecb90f2f052499a230816bbe771c95655519e44e32fd0dcca2a"
+  },
+  "sources": {
+    "build-stage1.sh": "caae33c7405f19cfa07a2a389d0a2dc4e3dee3285f8f7d0af85f255711b75dcf",
+    "src/schedule.cpp": "12278cd2248563c5516dfb3e801bba27f42430c4fdc47232d2e2e116381a7bc3",
+    "src/schedule.hpp": "81e27f4297a3579cd1f51ef87b5580cd9ebf1aef87aae02d399e50511fbb47ff",
+    "src/stage1.cpp": "3d424047c04b7ac3d07e6066a886628456e4e2b0acc2dbf286dbe061453bf6c0",
+    "src/stage1.hpp": "597adc91d6611b871d8f4f181757252882480ace71d0f0512c99937f77493f5c",
+    "src/stage1_common.cpp": "b49f4382d5ff47c43579ef38f53ea1be4f959c082c3635a48bfe18f48623c488",
+    "src/stage1_pool.cpp": "2d78a1545f669aea82a2833667ce2753497a65f08ad7c9924ea7a74043f7409f",
+    "src/stage1_pool.hpp": "201ed13d62c2ebd1bd3372c66e02bf5dbaaf591743d5233d9d2e6dafb17ce8f9",
+    "src/stage1_seq.cpp": "3727366ae2920901368a4fa173365f1739f8d20a49da2be760de9f2aeede7d7a",
+    "src/stage1_static.cpp": "f45001766fe8cd30819ffc389ef76346c1520457a5f5a2cdbba66e054134e88b",
+    "tools/stage1_check.cpp": "4c7b0eec803f86bec42e4dbe754ed6d98d5c9e8eb43b97e8c672fd8ef6247a67"
+  },
+  "data_dir": "/home/Atmosphere/DevTools/1_parallel/parallel-programming-course-2026/lab3/data",
+  "binary_sha256": "a971788df49c9de7b87d57e9a0a9b3ccfc190169df04984626b983d79a007778",
+  "compiler": "g++ (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)",
+  "fingerprint": "9587b2d30bbaa2e69816a1312439a124e213637079600f6d582edc02451c4a3f",
+  "cases": {
+    "seq:Q1:t1:c0": {
+      "impl": "seq",
+      "query": 1,
+      "threads": 1,
+      "chunk": 0
+    },
+    "seq:Q2:t1:c0": {
+      "impl": "seq",
+      "query": 2,
+      "threads": 1,
+      "chunk": 0
+    },
+    "seq:Q6:t1:c0": {
+      "impl": "seq",
+      "query": 6,
+      "threads": 1,
+      "chunk": 0
+    },
+    "seq:Q11:t1:c0": {
+      "impl": "seq",
+      "query": 11,
+      "threads": 1,
+      "chunk": 0
+    },
+    "pool:Q1:t20:c1": {
+      "impl": "pool",
+      "query": 1,
+      "threads": 20,
+      "chunk": 1
+    },
+    "pool:Q1:t20:c2": {
+      "impl": "pool",
+      "query": 1,
+      "threads": 20,
+      "chunk": 2
+    },
+    "pool:Q1:t20:c4": {
+      "impl": "pool",
+      "query": 1,
+      "threads": 20,
+      "chunk": 4
+    },
+    "pool:Q1:t20:c8": {
+      "impl": "pool",
+      "query": 1,
+      "threads": 20,
+      "chunk": 8
+    },
+    "pool:Q1:t20:c16": {
+      "impl": "pool",
+      "query": 1,
+      "threads": 20,
+      "chunk": 16
+    },
+    "pool:Q1:t20:c32": {
+      "impl": "pool",
+      "query": 1,
+      "threads": 20,
+      "chunk": 32
+    },
+    "static:Q1:t1:c0": {
+      "impl": "static",
+      "query": 1,
+      "threads": 1,
+      "chunk": 0
+    },
+    "static:Q1:t2:c0": {
+      "impl": "static",
+      "query": 1,
+      "threads": 2,
+      "chunk": 0
+    },
+    "static:Q1:t4:c0": {
+      "impl": "static",
+      "query": 1,
+      "threads": 4,
+      "chunk": 0
+    },
+    "static:Q1:t8:c0": {
+      "impl": "static",
+      "query": 1,
+      "threads": 8,
+      "chunk": 0
+    },
+    "static:Q1:t16:c0": {
+      "impl": "static",
+      "query": 1,
+      "threads": 16,
+      "chunk": 0
+    },
+    "static:Q1:t20:c0": {
+      "impl": "static",
+      "query": 1,
+      "threads": 20,
+      "chunk": 0
+    },
+    "static:Q1:t40:c0": {
+      "impl": "static",
+      "query": 1,
+      "threads": 40,
+      "chunk": 0
+    },
+    "static:Q2:t1:c0": {
+      "impl": "static",
+      "query": 2,
+      "threads": 1,
+      "chunk": 0
+    },
+    "static:Q2:t2:c0": {
+      "impl": "static",
+      "query": 2,
+      "threads": 2,
+      "chunk": 0
+    },
+    "static:Q2:t4:c0": {
+      "impl": "static",
+      "query": 2,
+      "threads": 4,
+      "chunk": 0
+    },
+    "static:Q2:t8:c0": {
+      "impl": "static",
+      "query": 2,
+      "threads": 8,
+      "chunk": 0
+    },
+    "static:Q2:t16:c0": {
+      "impl": "static",
+      "query": 2,
+      "threads": 16,
+      "chunk": 0
+    },
+    "static:Q2:t20:c0": {
+      "impl": "static",
+      "query": 2,
+      "threads": 20,
+      "chunk": 0
+    },
+    "static:Q2:t40:c0": {
+      "impl": "static",
+      "query": 2,
+      "threads": 40,
+      "chunk": 0
+    },
+    "static:Q6:t1:c0": {
+      "impl": "static",
+      "query": 6,
+      "threads": 1,
+      "chunk": 0
+    },
+    "static:Q6:t2:c0": {
+      "impl": "static",
+      "query": 6,
+      "threads": 2,
+      "chunk": 0
+    },
+    "static:Q6:t4:c0": {
+      "impl": "static",
+      "query": 6,
+      "threads": 4,
+      "chunk": 0
+    },
+    "static:Q6:t8:c0": {
+      "impl": "static",
+      "query": 6,
+      "threads": 8,
+      "chunk": 0
+    },
+    "static:Q6:t16:c0": {
+      "impl": "static",
+      "query": 6,
+      "threads": 16,
+      "chunk": 0
+    },
+    "static:Q6:t20:c0": {
+      "impl": "static",
+      "query": 6,
+      "threads": 20,
+      "chunk": 0
+    },
+    "static:Q6:t40:c0": {
+      "impl": "static",
+      "query": 6,
+      "threads": 40,
+      "chunk": 0
+    },
+    "static:Q11:t1:c0": {
+      "impl": "static",
+      "query": 11,
+      "threads": 1,
+      "chunk": 0
+    },
+    "static:Q11:t2:c0": {
+      "impl": "static",
+      "query": 11,
+      "threads": 2,
+      "chunk": 0
+    },
+    "static:Q11:t4:c0": {
+      "impl": "static",
+      "query": 11,
+      "threads": 4,
+      "chunk": 0
+    },
+    "static:Q11:t8:c0": {
+      "impl": "static",
+      "query": 11,
+      "threads": 8,
+      "chunk": 0
+    },
+    "static:Q11:t16:c0": {
+      "impl": "static",
+      "query": 11,
+      "threads": 16,
+      "chunk": 0
+    },
+    "static:Q11:t20:c0": {
+      "impl": "static",
+      "query": 11,
+      "threads": 20,
+      "chunk": 0
+    },
+    "static:Q11:t40:c0": {
+      "impl": "static",
+      "query": 11,
+      "threads": 40,
+      "chunk": 0
+    },
+    "pool:Q1:t1:c1": {
+      "impl": "pool",
+      "query": 1,
+      "threads": 1,
+      "chunk": 1
+    },
+    "pool:Q1:t2:c1": {
+      "impl": "pool",
+      "query": 1,
+      "threads": 2,
+      "chunk": 1
+    },
+    "pool:Q1:t4:c1": {
+      "impl": "pool",
+      "query": 1,
+      "threads": 4,
+      "chunk": 1
+    },
+    "pool:Q1:t8:c1": {
+      "impl": "pool",
+      "query": 1,
+      "threads": 8,
+      "chunk": 1
+    },
+    "pool:Q1:t16:c1": {
+      "impl": "pool",
+      "query": 1,
+      "threads": 16,
+      "chunk": 1
+    },
+    "pool:Q1:t40:c1": {
+      "impl": "pool",
+      "query": 1,
+      "threads": 40,
+      "chunk": 1
+    },
+    "pool:Q2:t1:c1": {
+      "impl": "pool",
+      "query": 2,
+      "threads": 1,
+      "chunk": 1
+    },
+    "pool:Q2:t2:c1": {
+      "impl": "pool",
+      "query": 2,
+      "threads": 2,
+      "chunk": 1
+    },
+    "pool:Q2:t4:c1": {
+      "impl": "pool",
+      "query": 2,
+      "threads": 4,
+      "chunk": 1
+    },
+    "pool:Q2:t8:c1": {
+      "impl": "pool",
+      "query": 2,
+      "threads": 8,
+      "chunk": 1
+    },
+    "pool:Q2:t16:c1": {
+      "impl": "pool",
+      "query": 2,
+      "threads": 16,
+      "chunk": 1
+    },
+    "pool:Q2:t20:c1": {
+      "impl": "pool",
+      "query": 2,
+      "threads": 20,
+      "chunk": 1
+    },
+    "pool:Q2:t40:c1": {
+      "impl": "pool",
+      "query": 2,
+      "threads": 40,
+      "chunk": 1
+    },
+    "pool:Q6:t1:c1": {
+      "impl": "pool",
+      "query": 6,
+      "threads": 1,
+      "chunk": 1
+    },
+    "pool:Q6:t2:c1": {
+      "impl": "pool",
+      "query": 6,
+      "threads": 2,
+      "chunk": 1
+    },
+    "pool:Q6:t4:c1": {
+      "impl": "pool",
+      "query": 6,
+      "threads": 4,
+      "chunk": 1
+    },
+    "pool:Q6:t8:c1": {
+      "impl": "pool",
+      "query": 6,
+      "threads": 8,
+      "chunk": 1
+    },
+    "pool:Q6:t16:c1": {
+      "impl": "pool",
+      "query": 6,
+      "threads": 16,
+      "chunk": 1
+    },
+    "pool:Q6:t20:c1": {
+      "impl": "pool",
+      "query": 6,
+      "threads": 20,
+      "chunk": 1
+    },
+    "pool:Q6:t40:c1": {
+      "impl": "pool",
+      "query": 6,
+      "threads": 40,
+      "chunk": 1
+    },
+    "pool:Q11:t1:c1": {
+      "impl": "pool",
+      "query": 11,
+      "threads": 1,
+      "chunk": 1
+    },
+    "pool:Q11:t2:c1": {
+      "impl": "pool",
+      "query": 11,
+      "threads": 2,
+      "chunk": 1
+    },
+    "pool:Q11:t4:c1": {
+      "impl": "pool",
+      "query": 11,
+      "threads": 4,
+      "chunk": 1
+    },
+    "pool:Q11:t8:c1": {
+      "impl": "pool",
+      "query": 11,
+      "threads": 8,
+      "chunk": 1
+    },
+    "pool:Q11:t16:c1": {
+      "impl": "pool",
+      "query": 11,
+      "threads": 16,
+      "chunk": 1
+    },
+    "pool:Q11:t20:c1": {
+      "impl": "pool",
+      "query": 11,
+      "threads": 20,
+      "chunk": 1
+    },
+    "pool:Q11:t40:c1": {
+      "impl": "pool",
+      "query": 11,
+      "threads": 40,
+      "chunk": 1
+    }
+  },
+  "checks": {
+    "seq": "20/20",
+    "static": "20/20",
+    "pool": "20/20"
+  },
+  "selected_chunk": 1,
+  "timing": "steady_clock; индексы и создание пула до замера; static включает создание и join потоков",
+  "worker_comparison": {
+    "simple": {
+      "impl": "static",
+      "query": 1,
+      "threads": 20,
+      "chunk": 0
+    },
+    "fastest": {
+      "impl": "pool",
+      "query": 1,
+      "threads": 20,
+      "chunk": 1
+    }
+  },
+  "completed_at": "2026-11-30T21:33:40+03:00"
+}

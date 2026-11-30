@@ -1,0 +1,12 @@
+{
+  "impl": "static",
+  "query": 1,
+  "threads": 20,
+  "chunk": 0,
+  "output_query": 2,
+  "query_ms": 715.062,
+  "median_with_stats_ms": 715.062,
+  "first_flights": 38,
+  "route_count": 225302318,
+  "rule": "измеряемый повтор, ближайший к медиане времени со статистикой"
+}

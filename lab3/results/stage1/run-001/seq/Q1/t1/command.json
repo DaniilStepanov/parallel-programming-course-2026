@@ -1,0 +1,9 @@
+[
+  "/home/Atmosphere/DevTools/1_parallel/parallel-programming-course-2026/lab3/results/stage1/run-001/bin/stage1",
+  "/home/Atmosphere/DevTools/1_parallel/parallel-programming-course-2026/lab3/data/schedule.bin",
+  "/home/Atmosphere/DevTools/1_parallel/parallel-programming-course-2026/lab3/results/stage1/run-001/seq/Q1/t1/queries.txt",
+  "--impl",
+  "seq",
+  "--threads",
+  "1"
+]
