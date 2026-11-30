@@ -31,3 +31,7 @@ private:
     // потоки уничтожаются раньше очереди и средств синхронизации
     std::vector<std::jthread> workers_;
 };
+
+search_result search_pool(const lab3::schedule& timetable, const schedule_index& index,
+                          const query& request, task_pool& pool, std::size_t chunk_size,
+                          std::vector<worker_stats>* stats = nullptr);

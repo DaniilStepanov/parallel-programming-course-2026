@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <chrono>
 #include <stdexcept>
 #include <utility>
 
@@ -63,5 +65,63 @@ void task_pool::run(std::size_t worker_id) {
         }
         // задача выполняется после освобождения mutex очереди
         next(worker_id);
+    }
+}
+
+search_result search_pool(const lab3::schedule& timetable, const schedule_index& index,
+                          const query& request, task_pool& pool, std::size_t chunk_size,
+                          std::vector<worker_stats>* stats) {
+    if (chunk_size == 0) {
+        throw std::invalid_argument("chunk size must be positive");
+    }
+    if (stats) {
+        stats->clear();
+    }
+    const auto first_ids = select_first_flights(index, request);
+    if (first_ids.empty()) {
+        return {};
+    }
+    if (stats) {
+        stats->assign(pool.size(), worker_stats{});
+    }
+
+    std::vector<std::future<search_result>> results;
+    const auto task_count = first_ids.size() / chunk_size + (first_ids.size() % chunk_size != 0);
+    // выделяем место до отправки задач, чтобы сохранение future не требовало перевыделения
+    results.reserve(task_count);
+    try {
+        for (std::size_t offset = 0; offset < first_ids.size();) {
+            const auto count = std::min(chunk_size, first_ids.size() - offset);
+            const auto part = first_ids.subspan(offset, count);
+            results.push_back(pool.submit([&timetable, &index, &request, part, stats](std::size_t worker_id) {
+                const auto start = stats ? std::chrono::steady_clock::now()
+                                         : std::chrono::steady_clock::time_point{};
+                auto result = search_range(timetable, index, request, part);
+                if (stats) {
+                    const auto end = std::chrono::steady_clock::now();
+                    // один работник последовательно накапливает статистику всех своих задач
+                    auto& own = (*stats)[worker_id];
+                    own.first_flights += part.size();
+                    own.routes += result.count;
+                    own.work_ms += std::chrono::duration<double, std::milli>(end - start).count();
+                }
+                return result;
+            }));
+            offset += count;
+        }
+
+        search_result result;
+        for (auto& future : results) {
+            result = merge_results(result, future.get());
+        }
+        return result;
+    } catch (...) {
+        // все задачи со ссылками на данные этого поиска должны закончиться до выхода
+        for (auto& future : results) {
+            if (future.valid()) {
+                future.wait();
+            }
+        }
+        throw;
     }
 }

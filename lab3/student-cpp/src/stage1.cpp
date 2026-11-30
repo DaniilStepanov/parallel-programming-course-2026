@@ -3,22 +3,26 @@
 #include <exception>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "stage1.hpp"
+#include "stage1_pool.hpp"
 
 int main(int argc, char* argv[]) {
     if (argc < 3) {
         std::cerr << "Usage: " << argv[0]
-                  << " <schedule.bin> <queries.txt> [--impl seq|static] [--threads N] [--stats]\n";
+                  << " <schedule.bin> <queries.txt> [--impl seq|static|pool]"
+                  << " [--threads N] [--chunk N] [--stats]\n";
         return 1;
     }
 
     try {
         std::string implementation = "seq";
         std::size_t thread_count = 1;
+        std::size_t chunk_size = 1;
         bool show_stats = false;
         for (int i = 3; i < argc; ++i) {
             const std::string option = argv[i];
@@ -26,19 +30,23 @@ int main(int argc, char* argv[]) {
                 show_stats = true;
             } else if (option == "--impl" && i + 1 < argc) {
                 implementation = argv[++i];
-            } else if (option == "--threads" && i + 1 < argc) {
+            } else if ((option == "--threads" || option == "--chunk") && i + 1 < argc) {
                 const std::string value = argv[++i];
                 std::size_t parsed = 0;
                 const int count = std::stoi(value, &parsed);
                 if (parsed != value.size() || count <= 0) {
-                    throw std::invalid_argument("--threads must be a positive integer");
+                    throw std::invalid_argument(option + " must be a positive integer");
                 }
-                thread_count = static_cast<std::size_t>(count);
+                if (option == "--threads") {
+                    thread_count = static_cast<std::size_t>(count);
+                } else {
+                    chunk_size = static_cast<std::size_t>(count);
+                }
             } else {
                 throw std::invalid_argument("unknown or incomplete option: " + option);
             }
         }
-        if (implementation != "seq" && implementation != "static") {
+        if (implementation != "seq" && implementation != "static" && implementation != "pool") {
             throw std::invalid_argument("unknown implementation: " + implementation);
         }
 
@@ -62,15 +70,26 @@ int main(int argc, char* argv[]) {
         const auto timetable = lab3::schedule::open(argv[1]);
         const auto index = build_index(timetable);
 
+        // пул создаём один раз и используем для всех последовательных запросов
+        std::unique_ptr<task_pool> pool;
+        if (implementation == "pool") {
+            pool = std::make_unique<task_pool>(thread_count);
+        }
+
         double total_search_ms = 0.0;
         for (std::size_t i = 0; i < queries.size(); ++i) {
             const auto& current = queries[i];
             std::vector<worker_stats> stats;
             // измеряем только поиск одного запроса, без индексов и вывода
             const auto search_start = std::chrono::steady_clock::now();
-            const auto result = implementation == "seq"
-                ? search_sequential(timetable, index, current)
-                : search_static(timetable, index, current, thread_count, show_stats ? &stats : nullptr);
+            search_result result;
+            if (implementation == "seq") {
+                result = search_sequential(timetable, index, current);
+            } else if (implementation == "static") {
+                result = search_static(timetable, index, current, thread_count, show_stats ? &stats : nullptr);
+            } else {
+                result = search_pool(timetable, index, current, *pool, chunk_size, show_stats ? &stats : nullptr);
+            }
             const auto search_end = std::chrono::steady_clock::now();
 
             const auto ms = std::chrono::duration<double, std::milli>(search_end - search_start).count();
