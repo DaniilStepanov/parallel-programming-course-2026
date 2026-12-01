@@ -53,13 +53,14 @@ public final class ScheduleIndex {
     private final int[] toOf;
     private final int[] arrOf;
     private final int[] priceOf;
+    private final int[] depOf;
 
     private ScheduleIndex(Schedule schedule,
                           long[] byFrom, long[] byPair, int[] blockStart,
                           int flightIdBits, int depBits,
                           int fromKeyDepShift, int fromKeyFromShift,
                           int pairKeyDepShift, int pairKeyToShift, int pairKeyFromShift,
-                          int[] toOf, int[] arrOf, int[] priceOf) {
+                          int[] toOf, int[] arrOf, int[] priceOf, int[] depOf) {
         this.schedule = schedule;
         this.byFrom = byFrom;
         this.byPair = byPair;
@@ -74,6 +75,7 @@ public final class ScheduleIndex {
         this.toOf = toOf;
         this.arrOf = arrOf;
         this.priceOf = priceOf;
+        this.depOf = depOf;
     }
 
     /**
@@ -85,6 +87,7 @@ public final class ScheduleIndex {
         int[] toOf = new int[n];
         int[] arrOf = new int[n];
         int[] priceOf = new int[n];
+        int[] depOf = new int[n];
         int maxDep = 0;
         for (int id = 0; id < n; id++) {
             toOf[id] = schedule.to(id);
@@ -92,6 +95,7 @@ public final class ScheduleIndex {
             priceOf[id] = schedule.price(id);
 
             int dep = schedule.dep(id);
+            depOf[id] = dep;
             if (dep > maxDep) maxDep = dep;
         }
 
@@ -130,7 +134,7 @@ public final class ScheduleIndex {
                 flightIdBits, depBits,
                 fromKeyDepShift, fromKeyFromShift,
                 pairKeyDepShift, pairKeyToShift, pairKeyFromShift,
-                toOf, arrOf, priceOf);
+                toOf, arrOf, priceOf, depOf);
     }
 
     /**
@@ -243,6 +247,10 @@ public final class ScheduleIndex {
 
     public int priceOf(int flightId) {
         return priceOf[flightId];
+    }
+
+    public int depOf(int flightId) {
+        return depOf[flightId];
     }
 
     // ---- прочее ----
