@@ -15,9 +15,8 @@ public class SearchResult {
     public long waysCount;
     public final TreeSet<WayResult> top = new TreeSet<>(ORDER);
 
-    public void add(int price, int duration, List<Integer> flightIds) {
-        waysCount++;
-        if (top.size() == TOP_SIZE && price > top.last().price) {
+    public void addToTop(int price, int duration, List<Integer> flightIds) {
+        if (!canAdd(price)) {
             return;
         }
         WayResult way = new WayResult();
@@ -26,6 +25,14 @@ public class SearchResult {
         way.flightIds = flightIds.stream().mapToInt(Integer::intValue).toArray();
         top.add(way);
         keepTop();
+    }
+
+    public boolean canAdd(int price) {
+        return price <= priceLimit();
+    }
+
+    public int priceLimit() {
+        return top.size() == TOP_SIZE ? top.last().price : Integer.MAX_VALUE;
     }
 
     public void merge(SearchResult other) {
