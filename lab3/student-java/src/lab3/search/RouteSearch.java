@@ -2,7 +2,7 @@ package lab3.search;
 
 import lab3.Schedule;
 
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -18,14 +18,29 @@ public class RouteSearch {
         this.departures = departures;
     }
 
-    public SearchResult search(Query query) {
-        if (query.from() == query.to()) {
+    public SearchResult search(Query query, List<Integer> path) {
+        if (query.from() == query.to() || path.size() > MAX_FLIGHTS) {
             return new SearchResult();
         }
         Set<Integer> excluded = new HashSet<>();
         excluded.add(query.from());
         excluded.add(query.to());
-        return dfs(query, new ArrayList<>(), excluded, 0, Integer.MAX_VALUE);
+        if (path.size() == MAX_FLIGHTS) {
+            return new SearchResult();
+        }
+        int price = 0;
+        for (int id : path) {
+            price += schedule.price(id);
+            excluded.add(schedule.to(id));
+        }
+        if (!path.isEmpty() && schedule.to(path.getLast()) == query.to()) {
+            SearchResult result = new SearchResult();
+            result.waysCount = 1;
+            int duration = schedule.arr(path.getLast()) - schedule.dep(path.getFirst());
+            result.addToTop(price, duration, path);
+            return result;
+        }
+        return dfs(query, path, excluded, price, Integer.MAX_VALUE);
     }
 
     private SearchResult dfs(

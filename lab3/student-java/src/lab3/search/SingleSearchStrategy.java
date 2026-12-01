@@ -2,6 +2,7 @@ package lab3.search;
 
 import lab3.Schedule;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 
 public class SingleSearchStrategy implements SearchStrategy {
@@ -13,6 +14,6 @@ public class SingleSearchStrategy implements SearchStrategy {
 
     @Override
     public SearchResult search(Query query) {
-        return routeSearch.search(query);
+        return routeSearch.search(query, new ArrayList<>());
     }
 }
