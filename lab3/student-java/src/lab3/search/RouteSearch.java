@@ -2,7 +2,7 @@ package lab3.search;
 
 import lab3.Schedule;
 
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -19,28 +19,23 @@ public class RouteSearch {
     }
 
     public SearchResult search(Query query, List<Integer> path) {
-        if (query.from() == query.to() || path.size() > MAX_FLIGHTS) {
-            return new SearchResult();
-        }
-        Set<Integer> excluded = new HashSet<>();
-        excluded.add(query.from());
+        return search(query, path, Integer.MAX_VALUE);
+    }
+
+    SearchResult search(Query query, List<Integer> path, int maxPrice) {
+        Set<Integer> excluded = visitedAirports(query, path);
         excluded.add(query.to());
-        if (path.size() == MAX_FLIGHTS) {
-            return new SearchResult();
-        }
-        int price = 0;
-        for (int id : path) {
-            price += schedule.price(id);
-            excluded.add(schedule.to(id));
-        }
-        if (!path.isEmpty() && schedule.to(path.getLast()) == query.to()) {
+        int price = price(path);
+        if (isComplete(query, path)) {
             SearchResult result = new SearchResult();
             result.waysCount = 1;
-            int duration = schedule.arr(path.getLast()) - schedule.dep(path.getFirst());
-            result.addToTop(price, duration, path);
+            if (price <= maxPrice) {
+                int duration = schedule.arr(path.getLast()) - schedule.dep(path.getFirst());
+                result.addToTop(price, duration, path);
+            }
             return result;
         }
-        return dfs(query, path, excluded, price, Integer.MAX_VALUE);
+        return dfs(query, path, excluded, price, maxPrice);
     }
 
     private SearchResult dfs(
@@ -55,9 +50,6 @@ public class RouteSearch {
         int earliest = firstFlight ? query.day() * 1440 : schedule.arr(path.getLast()) + 60;
         int latest = earliest + (firstFlight ? 1439 : 300);
         HashMap<Integer, int[]> destinations = departures.get(airport);
-        if (destinations == null) {
-            return new SearchResult();
-        }
 
         int[] finalFlights = destinations.get(query.to());
         SearchResult result = finalFlights == null
@@ -117,6 +109,53 @@ public class RouteSearch {
             path.removeLast();
         }
         return result;
+    }
+
+    List<Integer> nextFlights(Query query, List<Integer> path) {
+        boolean first = path.isEmpty();
+        int airport = first ? query.from() : schedule.to(path.getLast());
+        int earliest = first ? query.day() * 1440 : schedule.arr(path.getLast()) + 60;
+        int latest = earliest + (first ? 1440 : 301);
+        var destinations = departures.get(airport);
+        Set<Integer> visited = visitedAirports(query, path);
+        List<Integer> flights = new ArrayList<>();
+        for (var entry : destinations.entrySet()) {
+            if (visited.contains(entry.getKey())) {
+                continue;
+            }
+            int[] ids = entry.getValue();
+            int end = lowerBound(ids, latest);
+            int start = lowerBound(ids, earliest);
+            for (int i = start; i < end; i++) {
+                flights.add(ids[i]);
+            }
+        }
+        return flights;
+    }
+
+    boolean isComplete(Query query, List<Integer> path) {
+        return !path.isEmpty() && schedule.to(path.getLast()) == query.to();
+    }
+
+    boolean isLastStep(List<Integer> path) {
+        return path.size() == MAX_FLIGHTS - 1;
+    }
+
+    private Set<Integer> visitedAirports(Query query, List<Integer> path) {
+        Set<Integer> visited = new HashSet<>();
+        visited.add(query.from());
+        for (int id : path) {
+            visited.add(schedule.to(id));
+        }
+        return visited;
+    }
+
+    private int price(List<Integer> path) {
+        int price = 0;
+        for (int id : path) {
+            price += schedule.price(id);
+        }
+        return price;
     }
 
     private int lowerBound(int[] flights, int time) {
