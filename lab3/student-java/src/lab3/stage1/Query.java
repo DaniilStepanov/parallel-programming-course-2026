@@ -1,5 +1,7 @@
 package lab3.stage1;
 
+import lab3.Schedule;
+
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -11,6 +13,8 @@ public final class Query {
     private final String from;
     private final String to;
     private final int day;
+    private int fromId = -1;
+    private int toId = -1;
 
     public Query(String from, String to, int day) {
         this.from = from;
@@ -21,6 +25,15 @@ public final class Query {
     public String from() { return this.from; }
     public String to() { return this.to; }
     public int day() { return this.day; }
+
+    /** Resolves the airport codes to ids once, ahead of the timed search. */
+    public void resolveIds(Schedule schedule) {
+        this.fromId = schedule.airportId(this.from);
+        this.toId = schedule.airportId(this.to);
+    }
+
+    public int fromId() { return this.fromId; }
+    public int toId() { return this.toId; }
 
     public static Query parseLine(String line) {
         line = line.trim();

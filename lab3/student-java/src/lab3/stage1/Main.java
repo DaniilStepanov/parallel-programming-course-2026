@@ -23,6 +23,7 @@ public final class Main {
             int queryNumber = 1;
             while ((line = queriesReader.readLine()) != null) {
                 Query query = Query.parseLine(line);
+                query.resolveIds(schedule);
 
                 long startNanos = System.nanoTime();
                 QuerySolver.QueryResult result = solver.solve(query);

@@ -4,28 +4,25 @@ import lab3.Schedule;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
-import java.util.PriorityQueue;
 
 /**
- * Sequential solver: single-threaded DFS over routes of 1 to 3 consecutive flights. This is the correctness
+ * Sequential solver: single-threaded search over routes of 1 to 3 consecutive flights. This is the correctness
  * baseline for all parallel solvers.
+ * <p>
+ * The third leg is resolved through the reverse index instead of scanning a whole hub, and candidate routes
+ * are pruned against the current worst price held in the top-K. The current worst price is kept in a local
+ * (rather than queried per candidate) and hot array references are cached into locals so each flight costs a
+ * couple of array loads instead of method + 2-level deref chains.
  */
 public final class SequentialQuerySolver implements QuerySolver {
     private static final int MINUTES_PER_DAY = 1440;
     private static final int MIN_TRANSFER_MINUTES = 60;
     private static final int MAX_TRANSFER_MINUTES = 360;
-    private static final int MAX_FLIGHTS = 3;
+    private static final int CAPACITY = 10;
 
     private final Schedule schedule;
     private final Index index;
-
-    private long routeCount;
-    private TopK topK;
-    private int destinationAirport;
-    private boolean[] visited;
-    private final int[] currentFlightIds = new int[MAX_FLIGHTS];
 
     public SequentialQuerySolver(Schedule schedule, Index index) {
         this.schedule = schedule;
@@ -34,157 +31,201 @@ public final class SequentialQuerySolver implements QuerySolver {
 
     @Override
     public QuerySolver.QueryResult solve(Query query) {
-        int originAirport = this.schedule.airportId(query.from());
-        this.destinationAirport = this.schedule.airportId(query.to());
-        if (originAirport < 0 || this.destinationAirport < 0) {
+        int originAirport = query.fromId() >= 0 ? query.fromId() : this.schedule.airportId(query.from());
+        int destinationAirport = query.toId() >= 0 ? query.toId() : this.schedule.airportId(query.to());
+        if (originAirport < 0 || destinationAirport < 0) {
             throw new IllegalArgumentException("unknown airport in query " + query);
         }
 
-        this.routeCount = 0L;
-        this.topK = new TopK();
-        this.visited = new boolean[this.schedule.nAirports];
-        this.visited[originAirport] = true;
+        TopK topK = new TopK();
+        long count = 0;
 
         int firstAllowedDeparture = query.day() * MINUTES_PER_DAY;
-        int lastAllowedDeparture = (query.day() + 1) * MINUTES_PER_DAY - 1;
+        int lastAllowedDeparture = firstAllowedDeparture + MINUTES_PER_DAY - 1;
 
-        int[] departures = this.index.departures[originAirport];
-        int[] arrivals = this.index.arrivals[originAirport];
-        int[] destinations = this.index.destinations[originAirport];
-        int[] prices = this.index.prices[originAirport];
+        long[] originKeys = this.index.directKeysOf(originAirport);
+        int[] originArr = this.index.directArrOf(originAirport);
+        int[] originPrice = this.index.directPriceOf(originAirport);
+        int[] originTo = this.index.directToOf(originAirport);
 
-        int startIndex = Index.lowerBound(departures, firstAllowedDeparture);
-        for (int flight = startIndex; flight < departures.length; flight++) {
-            int departureMinute = departures[flight];
-            if (departureMinute > lastAllowedDeparture) {
-                break;
-            }
+        long originRange = this.index.directRange(originAirport, firstAllowedDeparture, lastAllowedDeparture);
+        for (int f1 = Index.rangeFrom(originRange); f1 < Index.rangeTo(originRange); f1++) {
+            int firstTo = originTo[f1];
+            int firstDep = (int) ((originKeys[f1] >>> 25) & 0xFFFFFFL);
+            int firstArr = originArr[f1];
+            int firstPrice = originPrice[f1];
+            int firstId = Index.unpackId(originKeys[f1]);
 
-            int nextAirport = destinations[flight];
-            if (this.visited[nextAirport]) {
+            if (firstTo == destinationAirport) {
+                count++;
+                topK.offer(firstId, -1, -1, firstPrice, firstArr - firstDep);
                 continue;
             }
 
-            this.currentFlightIds[0] = this.index.flightIds[originAirport][flight];
-            int price = prices[flight];
-            int arrivalMinute = arrivals[flight];
-
-            this.visited[nextAirport] = true;
-            if (nextAirport == this.destinationAirport) {
-                this.finalizeRoute(1, price, arrivalMinute, departureMinute);
-            } else {
-                this.extend(1, nextAirport, price, arrivalMinute, departureMinute);
-            }
-            this.visited[nextAirport] = false;
+            long secondRange = this.index.directRange(
+                    firstTo, firstArr + MIN_TRANSFER_MINUTES, firstArr + MAX_TRANSFER_MINUTES);
+            count += this.searchSecondRange(
+                    topK, originAirport, destinationAirport, firstDep, firstPrice, firstId,
+                    firstTo, Index.rangeFrom(secondRange), Index.rangeTo(secondRange));
         }
 
-        return new QuerySolver.QueryResult(this.routeCount, this.topK.sorted());
+        return new QuerySolver.QueryResult(count, topK.sorted());
     }
 
-    private void extend(int flightCount, int currentAirport, int price, int previousArrival, int firstDeparture) {
-        if (flightCount >= MAX_FLIGHTS) {
-            return;
-        }
+    private long searchSecondRange(
+            TopK topK, int fromAirport, int destinationAirport, int firstDep, int firstPrice, int firstId,
+            int secondAirport, int f2Start, int f2End) {
+        long found = 0L;
+        int worstPrice = topK.worstPrice();
 
-        int earliestDeparture = previousArrival + MIN_TRANSFER_MINUTES;
-        int latestDeparture = previousArrival + MAX_TRANSFER_MINUTES;
+        long[] secondKeys = this.index.directKeysOf(secondAirport);
+        int[] secondArr = this.index.directArrOf(secondAirport);
+        int[] secondPrice = this.index.directPriceOf(secondAirport);
+        int[] secondTo = this.index.directToOf(secondAirport);
 
-        int[] departures = this.index.departures[currentAirport];
-        int[] arrivals = this.index.arrivals[currentAirport];
-        int[] destinations = this.index.destinations[currentAirport];
-        int[] prices = this.index.prices[currentAirport];
-        int[] flightIds = this.index.flightIds[currentAirport];
+        long[] destReverseKeys = this.index.reverseKeysOf(destinationAirport);
+        int[] destReverseArr = this.index.reverseArrOf(destinationAirport);
+        int[] destReversePrice = this.index.reversePriceOf(destinationAirport);
 
-        int startIndex = Index.lowerBound(departures, earliestDeparture);
-        for (int flight = startIndex; flight < departures.length; flight++) {
-            int departureMinute = departures[flight];
-            if (departureMinute > latestDeparture) {
-                break;
-            }
-
-            int nextAirport = destinations[flight];
-            if (this.visited[nextAirport]) {
+        for (int f2 = f2Start; f2 < f2End; f2++) {
+            int secondToAirport = secondTo[f2];
+            if (secondToAirport == fromAirport) {
                 continue;
             }
 
-            this.currentFlightIds[flightCount] = flightIds[flight];
-            int newPrice = price + prices[flight];
-            int arrivalMinute = arrivals[flight];
+            int secondArrival = secondArr[f2];
+            int secondId = Index.unpackId(secondKeys[f2]);
+            int basePrice = firstPrice + secondPrice[f2];
 
-            this.visited[nextAirport] = true;
-            if (nextAirport == this.destinationAirport) {
-                this.finalizeRoute(flightCount + 1, newPrice, arrivalMinute, firstDeparture);
-            } else if (flightCount + 1 < MAX_FLIGHTS) {
-                this.extend(flightCount + 1, nextAirport, newPrice, arrivalMinute, firstDeparture);
+            if (secondToAirport == destinationAirport) {
+                found++;
+                topK.offer(firstId, secondId, -1, basePrice, secondArrival - firstDep);
+                int tightened = topK.worstPrice();
+                if (tightened < worstPrice) {
+                    worstPrice = tightened;
+                }
+                continue;
             }
-            this.visited[nextAirport] = false;
-        }
-    }
 
-    private void finalizeRoute(int flightCount, int price, int arrivalMinute, int firstDeparture) {
-        this.routeCount++;
-        int travelMinutes = arrivalMinute - firstDeparture;
-        this.topK.offer(this.currentFlightIds, flightCount, price, travelMinutes);
-    }
+            long thirdRange = this.index.reverseRange(
+                    destinationAirport, secondToAirport, secondArrival + MIN_TRANSFER_MINUTES,
+                    secondArrival + MAX_TRANSFER_MINUTES);
+            int f3Start = Index.rangeFrom(thirdRange);
+            int f3End = Index.rangeTo(thirdRange);
+            found += f3End - f3Start;
 
-    /** Bounded max-heap of the ten cheapest routes, with the worst on top so it can be dropped cheaply. */
-    private static final class TopK {
-        private static final int CAPACITY = 10;
-        private static final Comparator<QuerySolver.RouteRes> ASCENDING = (left, right) -> {
-            if (left.price() != right.price()) {
-                return Integer.compare(left.price(), right.price());
+            int maxF3Price = worstPrice - basePrice;
+            if (maxF3Price < 10) {
+                continue;
             }
-            if (left.time() != right.time()) {
-                return Integer.compare(left.time(), right.time());
-            }
-            int common = Math.min(left.flightIds().length, right.flightIds().length);
-            for (int i = 0; i < common; i++) {
-                if (left.flightIds()[i] != right.flightIds()[i]) {
-                    return Integer.compare(left.flightIds()[i], right.flightIds()[i]);
+
+            for (int f3 = f3Start; f3 < f3End; f3++) {
+                int f3Price = destReversePrice[f3];
+                if (f3Price <= maxF3Price) {
+                    topK.offer(firstId, secondId, Index.unpackId(destReverseKeys[f3]),
+                            basePrice + f3Price, destReverseArr[f3] - firstDep);
+
+                    int refreshedWorst = topK.worstPrice();
+                    if (refreshedWorst < worstPrice) {
+                        worstPrice = refreshedWorst;
+                        int tightened = worstPrice - basePrice;
+                        if (tightened < maxF3Price) {
+                            maxF3Price = tightened;
+                            if (maxF3Price < 10) {
+                                break;
+                            }
+                        }
+                    }
                 }
             }
-            return Integer.compare(left.flightIds().length, right.flightIds().length);
-        };
+        }
 
-        private final PriorityQueue<QuerySolver.RouteRes> worstFirst =
-                new PriorityQueue<>(CAPACITY + 1, ASCENDING.reversed());
+        return found;
+    }
 
-        void offer(int[] flightIds, int count, int price, int travelMinutes) {
-            if (this.worstFirst.size() < CAPACITY) {
-                this.worstFirst.add(
-                        new QuerySolver.RouteRes(price, travelMinutes, Arrays.copyOf(flightIds, count)));
+    /** Fixed-size holder for the ten cheapest routes; exposes the current worst price for pruning. */
+    private static final class TopK {
+        private final Route[] top = new Route[CAPACITY];
+        private int size = 0;
+        private int worstIndex = 0;
+
+        /** Worst price among the kept routes, or {@code Integer.MAX_VALUE} while not yet full. */
+        int worstPrice() {
+            return this.size == CAPACITY ? this.top[this.worstIndex].price : Integer.MAX_VALUE;
+        }
+
+        void offer(int flightId1, int flightId2, int flightId3, int price, int travelMinutes) {
+            if (this.size == CAPACITY && price > this.top[this.worstIndex].price) {
                 return;
             }
-
-            QuerySolver.RouteRes worst = this.worstFirst.peek();
-            if (SequentialQuerySolver.TopK.isBetter(worst, flightIds, count, price, travelMinutes)) {
-                this.worstFirst.poll();
-                this.worstFirst.add(
-                        new QuerySolver.RouteRes(price, travelMinutes, Arrays.copyOf(flightIds, count)));
-            }
-        }
-
-        private static boolean isBetter(
-                QuerySolver.RouteRes other, int[] flightIds, int count, int price, int travelMinutes) {
-            if (price != other.price()) {
-                return price < other.price();
-            }
-            if (travelMinutes != other.time()) {
-                return travelMinutes < other.time();
-            }
-            int common = Math.min(count, other.flightIds().length);
-            for (int i = 0; i < common; i++) {
-                if (flightIds[i] != other.flightIds()[i]) {
-                    return flightIds[i] < other.flightIds()[i];
+            Route route = new Route(price, travelMinutes, flightId1, flightId2, flightId3);
+            if (this.size < CAPACITY) {
+                this.top[this.size++] = route;
+                if (this.size == CAPACITY) {
+                    this.recalculateWorst();
                 }
+            } else if (route.compareTo(this.top[this.worstIndex]) < 0) {
+                this.top[this.worstIndex] = route;
+                this.recalculateWorst();
             }
-            return count < other.flightIds().length;
         }
 
         List<QuerySolver.RouteRes> sorted() {
-            List<QuerySolver.RouteRes> list = new ArrayList<>(this.worstFirst);
-            list.sort(ASCENDING);
-            return list;
+            Route[] copy = Arrays.copyOf(this.top, this.size);
+            Arrays.sort(copy);
+            List<QuerySolver.RouteRes> result = new ArrayList<>(copy.length);
+            for (Route route : copy) {
+                result.add(route.toResult());
+            }
+            return result;
+        }
+
+        private void recalculateWorst() {
+            int worstIndex = 0;
+            for (int i = 1; i < this.size; i++) {
+                if (this.top[i].compareTo(this.top[worstIndex]) > 0) {
+                    worstIndex = i;
+                }
+            }
+            this.worstIndex = worstIndex;
+        }
+    }
+
+    /**
+     * One route in the bounded top-K: total price, total travel minutes, and up to three flight ids
+     * (unused trailing ids are -1). Orders by price, travel time, then flight ids, shorter first.
+     */
+    private record Route(int price, int travelMinutes, int flightId1, int flightId2, int flightId3)
+            implements Comparable<Route> {
+
+        @Override
+        public int compareTo(Route other) {
+            if (this.price != other.price) {
+                return Integer.compare(this.price, other.price);
+            }
+            if (this.travelMinutes != other.travelMinutes) {
+                return Integer.compare(this.travelMinutes, other.travelMinutes);
+            }
+            if (this.flightId1 != other.flightId1) {
+                return Integer.compare(this.flightId1, other.flightId1);
+            }
+            if (this.flightId2 != other.flightId2) {
+                return Integer.compare(this.flightId2, other.flightId2);
+            }
+            return Integer.compare(this.flightId3, other.flightId3);
+        }
+
+        QuerySolver.RouteRes toResult() {
+            int length = this.flightId3 >= 0 ? 3 : (this.flightId2 >= 0 ? 2 : 1);
+            int[] ids = new int[length];
+            ids[0] = this.flightId1;
+            if (length > 1) {
+                ids[1] = this.flightId2;
+            }
+            if (length > 2) {
+                ids[2] = this.flightId3;
+            }
+            return new QuerySolver.RouteRes(this.price, this.travelMinutes, ids);
         }
     }
 }
