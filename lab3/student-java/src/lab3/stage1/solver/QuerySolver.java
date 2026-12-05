@@ -1,4 +1,6 @@
-package lab3.stage1;
+package lab3.stage1.solver;
+
+import lab3.stage1.Query;
 
 import java.util.List;
 

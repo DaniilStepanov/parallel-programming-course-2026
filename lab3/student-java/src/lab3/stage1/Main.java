@@ -1,6 +1,9 @@
 package lab3.stage1;
 
 import lab3.Schedule;
+import lab3.stage1.solver.ForkJoinSolver;
+import lab3.stage1.solver.QuerySolver;
+import lab3.stage1.solver.SequentialQuerySolver;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -17,7 +20,7 @@ public final class Main {
         Index index = new Index(schedule);
 
         try (BufferedReader queriesReader = Files.newBufferedReader(args.queriesPath)) {
-            QuerySolver solver = new SequentialQuerySolver(schedule, index);
+            QuerySolver solver = createSolver(args, schedule, index);
 
             String line;
             int queryNumber = 1;
@@ -51,9 +54,21 @@ public final class Main {
         return builder.toString();
     }
 
+    private static QuerySolver createSolver(Args args, Schedule schedule, Index index) {
+        return switch (args.solver) {
+            case "sequential", "seq" -> new SequentialQuerySolver(schedule, index);
+            case "forkjoin", "fj" -> new ForkJoinSolver(schedule, index, args.threads, args.threshold);
+            default -> throw new IllegalArgumentException(
+                    String.format("unknown solver: %s (expected: sequential|seq|forkjoin|fj)", args.solver));
+        };
+    }
+
     static final class Args {
         public Path queriesPath = null;
         public Path schedulePath = null;
+        public String solver = "sequential";
+        public int threads = Runtime.getRuntime().availableProcessors();
+        public int threshold = 64;
 
         public static Args parse(String[] commandLineArguments) {
             Args parsed = new Args();
@@ -64,6 +79,12 @@ public final class Main {
                     parsed.queriesPath = Path.of(commandLineArguments[++i]);
                 } else if (commandLineArguments[i].equals("--schedule")) {
                     parsed.schedulePath = Path.of(commandLineArguments[++i]);
+                } else if (commandLineArguments[i].equals("--solver")) {
+                    parsed.solver = commandLineArguments[++i];
+                } else if (commandLineArguments[i].equals("--threads")) {
+                    parsed.threads = parseInt(commandLineArguments[++i]);
+                } else if (commandLineArguments[i].equals("--threshold")) {
+                    parsed.threshold = parseInt(commandLineArguments[++i]);
                 } else {
                     throw new IllegalArgumentException(
                             String.format("unknown argument: %s", commandLineArguments[i]));
@@ -80,8 +101,22 @@ public final class Main {
             if (parsed.queriesPath == null) {
                 throw new IllegalArgumentException("--queries not specified");
             }
+            if (parsed.threads < 1) {
+                throw new IllegalArgumentException("threads must be >= 1, got " + parsed.threads);
+            }
+            if (parsed.threshold < 1) {
+                throw new IllegalArgumentException("threshold must be >= 1, got " + parsed.threshold);
+            }
 
             return parsed;
+        }
+
+        private static int parseInt(String value) {
+            try {
+                return Integer.parseInt(value);
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException("invalid integer: " + value, e);
+            }
         }
     }
 }

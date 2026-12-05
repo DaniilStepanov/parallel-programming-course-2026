@@ -16,7 +16,7 @@ import java.util.Arrays;
  * Packed long layout: {@code (otherEnd << 49) | (dep << 25) | flightId}, so a bucket sorts by
  * source, then departure minute, then flight id, which makes range lookups exact binary searches.
  */
-final class Index {
+public final class Index {
     private static final long ID_BITS = 0x1FFFFFFL;
     private static final int DEP_SHIFT = 25;
     private static final long DEP_MASK = 0xFFFFFFL;
@@ -103,7 +103,7 @@ final class Index {
     }
 
     /** Index range of all flights out of {@code airport} with departure in [after, before] inclusive. */
-    long directRange(int airport, int after, int before) {
+    public long directRange(int airport, int after, int before) {
         long[] keys = this.directKeys[airport];
         int from = lowerBound(keys, 0, keys.length, pack(0, after, 0));
         int to = upperBound(keys, from, keys.length, pack(0, before, (int) ID_BITS));
@@ -111,7 +111,7 @@ final class Index {
     }
 
     /** Index range of flights otherEnd -> {@code destAirport} with departure in [after, before] inclusive. */
-    long reverseRange(int destAirport, int otherEnd, int after, int before) {
+    public long reverseRange(int destAirport, int otherEnd, int after, int before) {
         long[] keys = this.reverseKeys[destAirport];
         int[] offsets = this.reverseOffsets[destAirport];
         int sliceStart = offsets[otherEnd];
@@ -121,11 +121,11 @@ final class Index {
         return range(from, to);
     }
 
-    static int rangeFrom(long range) {
+    public static int rangeFrom(long range) {
         return (int) (range >>> 32);
     }
 
-    static int rangeTo(long range) {
+    public static int rangeTo(long range) {
         return (int) range;
     }
 
@@ -165,35 +165,35 @@ final class Index {
         return this.reversePrice[destAirport][pos];
     }
 
-    long[] directKeysOf(int airport) {
+    public long[] directKeysOf(int airport) {
         return this.directKeys[airport];
     }
 
-    int[] directArrOf(int airport) {
+    public int[] directArrOf(int airport) {
         return this.directArr[airport];
     }
 
-    int[] directPriceOf(int airport) {
+    public int[] directPriceOf(int airport) {
         return this.directPrice[airport];
     }
 
-    int[] directToOf(int airport) {
+    public int[] directToOf(int airport) {
         return this.directTo[airport];
     }
 
-    long[] reverseKeysOf(int destAirport) {
+    public long[] reverseKeysOf(int destAirport) {
         return this.reverseKeys[destAirport];
     }
 
-    int[] reverseArrOf(int destAirport) {
+    public int[] reverseArrOf(int destAirport) {
         return this.reverseArr[destAirport];
     }
 
-    int[] reversePriceOf(int destAirport) {
+    public int[] reversePriceOf(int destAirport) {
         return this.reversePrice[destAirport];
     }
 
-    static int unpackId(long packed) {
+    public static int unpackId(long packed) {
         return (int) (packed & ID_BITS);
     }
 
