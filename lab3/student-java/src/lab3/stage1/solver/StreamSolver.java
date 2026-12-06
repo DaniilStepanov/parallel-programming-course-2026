@@ -35,15 +35,18 @@ public final class StreamSolver implements QuerySolver, AutoCloseable {
     private final Schedule schedule;
     private final Index index;
     private final ForkJoinPool pool;
+    private final int workerLanes;
     private final Collector<QuerySolver.QueryResult, Accumulator, QuerySolver.QueryResult> collector;
 
-    private volatile QuerySolver.QueryResult lastResult;
+    private volatile long[] lastThreadWork;
+    private volatile long lastTotalWork;
 
     public StreamSolver(Schedule schedule, Index index, int threads) {
         assert threads >= 1 : "threads must be >= 1, got " + threads;
         this.schedule = schedule;
         this.index = index;
         this.pool = new ForkJoinPool(threads);
+        this.workerLanes = threads + 1; // per pool worker plus a lane for any non-worker caller
         this.collector = Collector.of(
                 Accumulator::new,
                 Accumulator::add,
@@ -69,6 +72,7 @@ public final class StreamSolver implements QuerySolver, AutoCloseable {
         // that is itself a worker of `pool` inherits that pool's parallelism, so submitting the stream here
         // forces it to use `pool` and its thread count instead of ForkJoinPool.commonPool().
         AtomicInteger shared = new AtomicInteger(Integer.MAX_VALUE);
+        long[] work = new long[this.workerLanes];
         QuerySolver.QueryResult result = this.pool.submit(() ->
                 IntStream.range(start, end)
                         .parallel()
@@ -76,13 +80,19 @@ public final class StreamSolver implements QuerySolver, AutoCloseable {
                                 originAirport,
                                 destinationAirport,
                                 f1,
-                                shared
+                                shared,
+                                work
                         ))
                         .collect(this.collector)
         ).join();
         // endregion
 
-        this.lastResult = result;
+        this.lastThreadWork = work;
+        long total = 0L;
+        for (long w : work) {
+            total += w;
+        }
+        this.lastTotalWork = total;
         return result;
     }
 
@@ -96,7 +106,8 @@ public final class StreamSolver implements QuerySolver, AutoCloseable {
             int originAirport,
             int destinationAirport,
             int f1,
-            AtomicInteger shared
+            AtomicInteger shared,
+            long[] work
     ) {
         LocalTopK topK = new LocalTopK();
         long count = RouteSearch.search(
@@ -111,20 +122,29 @@ public final class StreamSolver implements QuerySolver, AutoCloseable {
         if (shared.get() > topK.worstPrice()) {
             shared.set(topK.worstPrice());
         }
+        work[this.workerIndex()] += count;
         return new QuerySolver.QueryResult(count, topK.sorted());
+    }
+
+    /** Lane of the thread currently running this unit: a pool worker's index, or the last lane for a caller. */
+    private int workerIndex() {
+        Thread t = Thread.currentThread();
+        if (t instanceof java.util.concurrent.ForkJoinWorkerThread worker) {
+            int idx = worker.getPoolIndex();
+            return (idx >= 0 && idx < this.workerLanes) ? idx : this.workerLanes - 1;
+        }
+        return this.workerLanes - 1;
     }
 
     @Override
     public long[] lastThreadWork() {
-        QuerySolver.QueryResult result = this.lastResult;
-        long total = result == null ? 0L : result.count();
-        return new long[]{total};
+        long[] copy = this.lastThreadWork;
+        return copy == null ? new long[0] : copy;
     }
 
     @Override
     public long lastTotalWork() {
-        QuerySolver.QueryResult result = this.lastResult;
-        return result == null ? 0L : result.count();
+        return this.lastTotalWork;
     }
 
     /** Releases the dedicated pool's threads. Safe to call once no more queries will be issued. */

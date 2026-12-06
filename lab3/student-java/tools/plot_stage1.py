@@ -8,9 +8,10 @@ CSV rows that Main emits in measurement mode (--warmup/--runs) and produces the 
      (--solvers, e.g. forkjoin and stream) against the sequential baseline;
   2. query time vs split threshold (log-x) per requested heavy query at a fixed thread count. Threshold is a
      forkjoin concept only (the StreamSolver has no threshold / granularity knob), so this sweep runs forkjoin;
-  3. per-thread work bars for the fastest measured forkjoin configuration. Only forkjoin reports per-worker
-     work; the StreamSolver reports a single lane (it does not distribute slices across workers), so the work
-     chart is forkjoin-only.
+  3. per-thread work bars (avg over runs) for the fastest measured forkjoin configuration and for the
+     fastest StreamSolver configuration, drawn side by side per query. Both solvers report per-worker
+     work (the lane is the pool worker's getPoolIndex()); the stream solver's units are first flights, and
+     each unit is attributed to whichever worker processed it, so a heavy "hub" unit shows up as one tall bar.
 
 Nothing here is hard-coded to the data. The logical CPU count P is read from the OS (nproc/os.cpu_count()).
 """
@@ -205,35 +206,47 @@ def plot_threshold(outdir, p, threads, by_threshold, queries_to_plot):
         plt.close(fig)
 
 
-def plot_work(outdir, p, fastest):
-    for qid in fastest:
-        top = fastest[qid]
-        if not top:
-            continue
-        best = top["best"]
-        best_rows = top["rows"]
-        median = median_ms(best_rows)
-        # Pool worker lanes only (drop the external-caller lane, index == threads).
-        n_lanes = best["threads"]
-        # Average each lane's enumerated-work over every measured run: work-stealing assigns leaves
-        # to threads nondeterministically per run, so a single run's bars look uneven; the mean is stable.
-        acc = [0.0] * n_lanes
-        for r in best_rows:
-            for i, w in enumerate(parse_thread_work(r["thread_work"], n_lanes)):
-                acc[i] += w
-        fj_work = [w / len(best_rows) for w in acc]
+def draw_work_hist(ax, rows, threads, label, color):
+    # Average each lane's enumerated-work over every measured run: both pool-based solvers assign leaves to
+    # workers (getPoolIndex()) via work stealing, which is nondeterministic per run, so the mean is stable.
+    # Lanes 0..threads-1 are the pool workers; the extra "external caller" lane (index == threads) is reserved
+    # but never actually used (both solvers run under invoke()/join(), so the submitting thread does no leaf
+    # work), so it is omitted here to avoid an always-empty last column.
+    n_lanes = threads
+    acc = [0.0] * n_lanes
+    for r in rows:
+        for i, w in enumerate(parse_thread_work(r["thread_work"], n_lanes)):
+            acc[i] += w
+    avg = [w / len(rows) for w in acc]
+    idx = list(range(len(avg)))
+    ax.bar(idx, avg, color=color)
+    ax.set_xticks(idx)
+    ax.set_xticklabels(["w%d" % i for i in idx])
+    ax.set_xlabel("worker lane (%s, threads=%d)" % (label, threads))
+    ax.set_ylabel("routes enumerated per thread (avg over %d runs)" % len(rows))
+    ax.grid(True, axis="y", alpha=0.3)
 
-        fig, ax = plt.subplots(figsize=(9, 4.5))
-        idx = list(range(len(fj_work)))
-        ax.bar(idx, fj_work, color="tab:green")
-        ax.set_xticks(idx)
-        ax.set_xticklabels(["w%d" % i for i in idx])
-        ax.set_title("forkjoin per-thread work, avg over %d runs (threads=%d, thr=%d, %.0f ms)"
-                     % (len(best_rows), best["threads"], best["threshold"], median))
-        ax.set_ylabel("routes enumerated per thread")
-        ax.set_xlabel("worker lane")
-        ax.grid(True, axis="y", alpha=0.3)
-        fig.suptitle("%s forkjoin per-thread work (P=%d)" % (key(qid, []), p))
+
+def plot_work(outdir, p, fj_work, stream_work, baseline):
+    # Two histograms side by side (README: "simplest and fastest"): forkjoin (fastest) and stream (simplest
+    # parallel version). Both use the same thread count for a given query (forkjoin's fastest), so the lane
+    # counts match and the two distributions are directly comparable.
+    qids = list(dict.fromkeys(list(fj_work) + list(stream_work)))
+    for qid in qids:
+        qn = int(qid[1:])
+        fig, axes = plt.subplots(ncols=2, figsize=(13, 4.5), squeeze=False)
+        ax_fj, ax_st = axes[0][0], axes[0][1]
+        if qid in fj_work:
+            threads, rows = fj_work[qid]
+            draw_work_hist(ax_fj, rows, threads, "forkjoin", "tab:green")
+        else:
+            ax_fj.axis("off")
+        if qid in stream_work:
+            threads, rows = stream_work[qid]
+            draw_work_hist(ax_st, rows, threads, "stream", "tab:orange")
+        else:
+            ax_st.axis("off")
+        fig.suptitle("%s per-thread work (P=%d)" % (key(qn, baseline), p))
         fig.tight_layout()
         fig.savefig(os.path.join(outdir, "work_%s.png" % (qid,)))
         plt.close(fig)
@@ -298,37 +311,49 @@ def main():
             per.setdefault(r["query"], []).append(r)
         by_threshold[threshold] = per
 
-    # Fastest configuration per plotted query = the forkjoin (threads,threshold) with the lowest median ms.
-    best = {}
+    # Fastest forkjoin configuration per plotted query = the (threads,threshold) with the lowest median ms,
+    # chosen across both the thread sweep and the threshold sweep. This supplies the "fastest" work histogram.
+    fj_work = {}
     for qid in queries_to_plot:
         qn = int(qid[1:])
-        candidate = None
+        best_threads = None
         best_ms = None
-        fj_thread = by_solver.get("forkjoin", {})
-        for t, per in fj_thread.items():
-            if qn in per:
-                m = median_ms(per[qn])
-                if best_ms is None or m < best_ms:
-                    best_ms = m
-                    candidate = (t, args.threshold, per[qn])
+        best_rows = None
+        for t, per in by_solver.get("forkjoin", {}).items():
+            rows = per.get(qn, [])
+            if not rows:
+                continue
+            m = median_ms(rows)
+            if best_ms is None or m < best_ms:
+                best_ms = m
+                best_threads = t
+                best_rows = rows
         for threshold, per in by_threshold.items():
-            if qn in per:
-                m = median_ms(per[qn])
-                if best_ms is None or m < best_ms:
-                    best_ms = m
-                    candidate = (threshold, per[qn])  # threads = sweep_threads
-        if candidate:
-            if len(candidate) == 3:
-                t, threshold, rows = candidate
-            else:
-                threshold, rows = candidate
-                t = sweep_threads
-            best[qid] = {"best": {"threads": t, "threshold": threshold}, "rows": rows}
+            rows = per.get(qn, [])
+            if not rows:
+                continue
+            m = median_ms(rows)
+            if best_ms is None or m < best_ms:
+                best_ms = m
+                best_threads = sweep_threads
+                best_rows = rows
+        if best_rows:
+            fj_work[qid] = (best_threads, best_rows)
+
+    # Fastest StreamSolver configuration: to keep the work histograms directly comparable, use the SAME thread
+    # count as forkjoin for that query (stream has no threshold knob, but the per-worker data is taken at that
+    # shared thread count from the speedup sweep).
+    stream_work = {}
+    for qid, (threads, _fj_rows) in fj_work.items():
+        qn = int(qid[1:])
+        per = by_solver.get("stream", {}).get(threads, {}).get(qn, [])
+        if per:
+            stream_work[qid] = (threads, per)
 
     plot_speedup(args.outdir, p, baseline, by_solver, queries_to_plot, solvers)
     plot_threshold(args.outdir, p, sweep_threads, by_threshold, queries_to_plot)
 
-    plot_work(args.outdir, p, best)
+    plot_work(args.outdir, p, fj_work, stream_work, baseline)
 
     print("graphs written to %s" % args.outdir)
 
