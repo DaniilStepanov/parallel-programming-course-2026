@@ -38,8 +38,13 @@ public final class SequentialQuerySolver implements QuerySolver {
         long originRange = this.index.directRange(originAirport, firstAllowedDeparture, lastAllowedDeparture);
         TopK topK = new TopK();
         long count = RouteSearch.search(
-                this.index, topK, originAirport, destinationAirport,
-                Index.rangeFrom(originRange), Index.rangeTo(originRange));
+                this.index,
+                topK,
+                originAirport,
+                destinationAirport,
+                Index.rangeFrom(originRange),
+                Index.rangeTo(originRange)
+        );
 
         this.lastTotalWork = count;
         return new QuerySolver.QueryResult(count, topK.sorted());
@@ -57,24 +62,39 @@ public final class SequentialQuerySolver implements QuerySolver {
 
     /** Fixed-size holder for the ten cheapest routes; exposes the current worst price for pruning. */
     private static final class TopK implements TopResult {
-        private final Route[] top = new Route[CAPACITY];
+        private final Route[] top = new Route[SequentialQuerySolver.CAPACITY];
         private int size = 0;
         private int worstIndex = 0;
 
         @Override
         public int worstPrice() {
-            return this.size == CAPACITY ? this.top[this.worstIndex].price : Integer.MAX_VALUE;
+            return this.size == SequentialQuerySolver.CAPACITY
+                    ? this.top[this.worstIndex].price
+                    : Integer.MAX_VALUE;
         }
 
         @Override
-        public void offer(int flightId1, int flightId2, int flightId3, int price, int travelMinutes) {
-            if (this.size == CAPACITY && price > this.top[this.worstIndex].price) {
+        public void offer(
+                int flightId1,
+                int flightId2,
+                int flightId3,
+                int price,
+                int travelMinutes
+        ) {
+            if (this.size == SequentialQuerySolver.CAPACITY
+                    && price > this.top[this.worstIndex].price) {
                 return;
             }
-            Route route = new Route(price, travelMinutes, flightId1, flightId2, flightId3);
-            if (this.size < CAPACITY) {
+            Route route = new Route(
+                    price,
+                    travelMinutes,
+                    flightId1,
+                    flightId2,
+                    flightId3
+            );
+            if (this.size < SequentialQuerySolver.CAPACITY) {
                 this.top[this.size++] = route;
-                if (this.size == CAPACITY) {
+                if (this.size == SequentialQuerySolver.CAPACITY) {
                     this.recalculateWorst();
                 }
             } else if (route.compareTo(this.top[this.worstIndex]) < 0) {

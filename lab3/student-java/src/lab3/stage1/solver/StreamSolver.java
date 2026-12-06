@@ -43,21 +43,13 @@ public final class StreamSolver implements QuerySolver, AutoCloseable {
         assert threads >= 1 : "threads must be >= 1, got " + threads;
         this.schedule = schedule;
         this.index = index;
-        this.pool = new ForkJoinPool(
-                threads,
-                forkJoinPool -> {
-                    java.util.concurrent.ForkJoinWorkerThread worker =
-                            ForkJoinPool.defaultForkJoinWorkerThreadFactory.newThread(forkJoinPool);
-                    worker.setDaemon(true); // TODO: Why?
-                    return worker;
-                },
-                null,
-                false);
+        this.pool = new ForkJoinPool(threads);
         this.collector = Collector.of(
                 Accumulator::new,
                 Accumulator::add,
                 Accumulator::combine,
-                Accumulator::finish);
+                Accumulator::finish
+        );
     }
 
     @Override
@@ -80,9 +72,14 @@ public final class StreamSolver implements QuerySolver, AutoCloseable {
         QuerySolver.QueryResult result = this.pool.submit(() ->
                 IntStream.range(start, end)
                         .parallel()
-                        .mapToObj(f1 -> processFirstFlight(originAirport, destinationAirport, f1, shared))
-                        .collect(this.collector))
-                .join();
+                        .mapToObj(f1 -> this.processFirstFlight(
+                                originAirport,
+                                destinationAirport,
+                                f1,
+                                shared
+                        ))
+                        .collect(this.collector)
+        ).join();
         // endregion
 
         this.lastResult = result;
@@ -95,11 +92,22 @@ public final class StreamSolver implements QuerySolver, AutoCloseable {
      * a count without materialising all routes. The shared worst price lets any unit prune against the tightest
      * global bound found so far.
      */
-    private QuerySolver.QueryResult processFirstFlight(int originAirport, int destinationAirport, int f1,
-                                                       AtomicInteger shared) {
+    private QuerySolver.QueryResult processFirstFlight(
+            int originAirport,
+            int destinationAirport,
+            int f1,
+            AtomicInteger shared
+    ) {
         LocalTopK topK = new LocalTopK();
-        long count = RouteSearch.search(this.index, topK,
-                originAirport, destinationAirport, f1, f1 + 1, shared);
+        long count = RouteSearch.search(
+                this.index,
+                topK,
+                originAirport,
+                destinationAirport,
+                f1,
+                f1 + 1,
+                shared
+        );
         if (shared.get() > topK.worstPrice()) {
             shared.set(topK.worstPrice());
         }
@@ -132,7 +140,10 @@ public final class StreamSolver implements QuerySolver, AutoCloseable {
      */
     static final class Accumulator {
         long count;
-        private final PriorityQueue<Route> top = new PriorityQueue<>(CAPACITY + 1, Route.ORDERING.reversed());
+        private final PriorityQueue<Route> top = new PriorityQueue<>(
+                StreamSolver.CAPACITY + 1,
+                Route.ORDERING.reversed()
+        );
 
         /** Add one partial result: add its count and fold each kept route into the bounded top-10. */
         void add(QuerySolver.QueryResult partial) {
@@ -153,7 +164,7 @@ public final class StreamSolver implements QuerySolver, AutoCloseable {
 
         /** Produce the final result: sorted top up to 10 and the summed count. */
         QuerySolver.QueryResult finish() {
-            int size = Math.min(this.top.size(), CAPACITY);
+            int size = Math.min(this.top.size(), StreamSolver.CAPACITY);
             Route[] sorted = this.top.toArray(new Route[0]);
             Arrays.sort(sorted, Route.ORDERING);
             List<QuerySolver.RouteRes> top = new ArrayList<>(Math.min(size, sorted.length));
@@ -165,7 +176,7 @@ public final class StreamSolver implements QuerySolver, AutoCloseable {
 
         /** Keep only the best ten routes seen so far; the worst is at the head of the queue. */
         private void offer(Route candidate) {
-            if (this.top.size() < CAPACITY) {
+            if (this.top.size() < StreamSolver.CAPACITY) {
                 this.top.add(candidate);
                 return;
             }
@@ -181,26 +192,47 @@ public final class StreamSolver implements QuerySolver, AutoCloseable {
     private static final class LocalTopK implements TopResult {
         private static final Comparator<Route> WORST_FIRST = Route.ORDERING.reversed();
 
-        private final PriorityQueue<Route> worstFirst = new PriorityQueue<>(CAPACITY + 1, WORST_FIRST);
+        private final PriorityQueue<Route> worstFirst = new PriorityQueue<>(
+                StreamSolver.CAPACITY + 1,
+                LocalTopK.WORST_FIRST
+        );
 
         @Override
         public int worstPrice() {
-            return this.worstFirst.size() < CAPACITY
+            return this.worstFirst.size() < StreamSolver.CAPACITY
                     ? Integer.MAX_VALUE
                     : this.worstFirst.peek().price;
         }
 
         @Override
-        public void offer(int flightId1, int flightId2, int flightId3, int price, int travelMinutes) {
-            if (this.worstFirst.size() < CAPACITY) {
-                this.worstFirst.add(new Route(price, travelMinutes, flightId1, flightId2, flightId3));
+        public void offer(
+                int flightId1,
+                int flightId2,
+                int flightId3,
+                int price,
+                int travelMinutes
+        ) {
+            if (this.worstFirst.size() < StreamSolver.CAPACITY) {
+                this.worstFirst.add(new Route(
+                        price,
+                        travelMinutes,
+                        flightId1,
+                        flightId2,
+                        flightId3
+                ));
                 return;
             }
             Route worst = this.worstFirst.peek();
             if (price > worst.price) {
                 return;
             }
-            Route candidate = new Route(price, travelMinutes, flightId1, flightId2, flightId3);
+            Route candidate = new Route(
+                    price,
+                    travelMinutes,
+                    flightId1,
+                    flightId2,
+                    flightId3
+            );
             if (candidate.compareTo(worst) < 0) {
                 this.worstFirst.poll();
                 this.worstFirst.add(candidate);

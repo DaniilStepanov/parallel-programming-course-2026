@@ -60,7 +60,9 @@ public class BlockingAggregator implements Aggregator {
                 .flatMap(r -> r.flights().stream())
                 .map(Flight::priceKey)
                 .collect(Collectors.toUnmodifiableSet());
-        if (keys.isEmpty()) return CompletableFuture.completedFuture(Answer.of(s, List.of()));
+        if (keys.isEmpty()) {
+            return CompletableFuture.completedFuture(Answer.of(s, List.of()));
+        }
 
         Map<PriceKey, PriceResult> results = new ConcurrentHashMap<>();
         AtomicInteger remaining = new AtomicInteger(keys.size());
@@ -68,53 +70,71 @@ public class BlockingAggregator implements Aggregator {
 
         List<Future<?>> tasks = new ArrayList<>(keys.size());
         for (PriceKey key : keys) {
-            tasks.add(workers.submit(() -> fetchOne(s, key, results, remaining, result)));
+            tasks.add(this.workers.submit(() -> this.fetchOne(s, key, results, remaining, result)));
         }
 
-        ScheduledFuture<?> deadlineTask = timer.schedule(() -> {
+        ScheduledFuture<?> deadlineTask = this.timer.schedule(() -> {
             if (!result.isDone()) {
                 tasks.forEach(f -> f.cancel(true));
-                finish(s, results, remaining, result, true);
+                this.finish(s, results, remaining, result, true);
             }
-        }, Math.max(0, s.remainingNanos() - HARD_MARGIN_NANOS), TimeUnit.NANOSECONDS);
+        }, Math.max(0, s.remainingNanos() - BlockingAggregator.HARD_MARGIN_NANOS), TimeUnit.NANOSECONDS);
         result.thenRun(() -> deadlineTask.cancel(false));
 
         return result;
     }
 
-    private void fetchOne(Search s, PriceKey key, Map<PriceKey, PriceResult> results,
-                          AtomicInteger remaining, CompletableFuture<Answer> result) {
+    private void fetchOne(
+            Search s,
+            PriceKey key,
+            Map<PriceKey, PriceResult> results,
+            AtomicInteger remaining,
+            CompletableFuture<Answer> result
+    ) {
         PriceResult priceResult = null;
         boolean acquired = false;
         try {
-            Semaphore limit = limits.get(key.airline());
-            long wait = s.remainingNanos() - SOFT_MARGIN_NANOS;
+            Semaphore limit = this.limits.get(key.airline());
+            long wait = s.remainingNanos() - BlockingAggregator.SOFT_MARGIN_NANOS;
             if (limit.tryAcquire(Math.max(0, wait), TimeUnit.NANOSECONDS)) {
                 acquired = true;
-                if (s.remainingNanos() > SOFT_MARGIN_NANOS) {
+                if (s.remainingNanos() > BlockingAggregator.SOFT_MARGIN_NANOS) {
                     do {
-                        priceResult = client.get(key, s.id(), s.remaining().minusNanos(SOFT_MARGIN_NANOS));
-                    } while (priceResult.kind() == PriceResult.Kind.ERR && s.remainingNanos() > SOFT_MARGIN_NANOS);
+                        priceResult = this.client.get(
+                                key, s.id(), s.remaining().minusNanos(BlockingAggregator.SOFT_MARGIN_NANOS));
+                    } while (priceResult.kind() == PriceResult.Kind.ERR
+                            && s.remainingNanos() > BlockingAggregator.SOFT_MARGIN_NANOS);
                 }
             }
         } catch (InterruptedException ignored) {
             // interrupted by the deadline timer; nothing more to do
         } finally {
-            if (acquired) limits.get(key.airline()).release();
-            if (priceResult != null && priceResult.ok()) results.put(key, priceResult);
-            finish(s, results, remaining, result, false);
+            if (acquired) {
+                this.limits.get(key.airline()).release();
+            }
+            if (priceResult != null && priceResult.ok()) {
+                results.put(key, priceResult);
+            }
+            this.finish(s, results, remaining, result, false);
         }
     }
 
-    private void finish(Search s, Map<PriceKey, PriceResult> results, AtomicInteger remaining,
-                        CompletableFuture<Answer> result, boolean force) {
-        if (remaining.decrementAndGet() != 0 && !force) return;
+    private void finish(
+            Search s,
+            Map<PriceKey, PriceResult> results,
+            AtomicInteger remaining,
+            CompletableFuture<Answer> result,
+            boolean force
+    ) {
+        if (remaining.decrementAndGet() != 0 && !force) {
+            return;
+        }
         result.complete(RouteResultUtils.buildAnswer(s, results));
     }
 
     @Override
     public void close() throws Exception {
-        timer.shutdownNow();
-        workers.close();
+        this.timer.shutdownNow();
+        this.workers.close();
     }
 }

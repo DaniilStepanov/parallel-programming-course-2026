@@ -31,7 +31,13 @@ final class Route implements Comparable<Route> {
     final int flightId2;
     final int flightId3;
 
-    Route(int price, int travelMinutes, int flightId1, int flightId2, int flightId3) {
+    Route(
+            int price,
+            int travelMinutes,
+            int flightId1,
+            int flightId2,
+            int flightId3
+    ) {
         this.price = price;
         this.travelMinutes = travelMinutes;
         this.flightId1 = flightId1;
@@ -41,7 +47,7 @@ final class Route implements Comparable<Route> {
 
     @Override
     public int compareTo(Route other) {
-        return ORDERING.compare(this, other);
+        return Route.ORDERING.compare(this, other);
     }
 
     static Route from(QuerySolver.RouteRes res) {

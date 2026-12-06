@@ -24,7 +24,7 @@ public final class RouteResultUtils {
     public static Answer buildAnswer(Search s, Map<PriceKey, PriceResult> results) {
         List<Answer.RouteResult> res = new ArrayList<>(s.routes().size());
         for (Search.Route route : s.routes()) {
-            res.add(evaluateRoute(route, results));
+            res.add(RouteResultUtils.evaluateRoute(route, results));
         }
         return Answer.of(s, res);
     }
@@ -38,7 +38,9 @@ public final class RouteResultUtils {
                 unpriced = true;
             } else {
                 int price = res.priceOf(f.id());
-                if (price < 0) return Answer.RouteResult.NO_SEATS;
+                if (price < 0) {
+                    return Answer.RouteResult.NO_SEATS;
+                }
                 total += price;
             }
         }

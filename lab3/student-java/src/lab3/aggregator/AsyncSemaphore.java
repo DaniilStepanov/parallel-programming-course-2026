@@ -23,41 +23,41 @@ public final class AsyncSemaphore {
 
     public CompletableFuture<Void> acquire() {
         while (true) {
-            int current = permits.get();
+            int current = this.permits.get();
             if (current > 0) {
-                if (permits.compareAndSet(current, current - 1)) {
-                    return COMPLETED;
+                if (this.permits.compareAndSet(current, current - 1)) {
+                    return AsyncSemaphore.COMPLETED;
                 }
             } else {
                 CompletableFuture<Void> future = new CompletableFuture<>();
-                waiters.add(future);
-                drain();
+                this.waiters.add(future);
+                this.drain();
                 return future;
             }
         }
     }
 
     public void release() {
-        permits.incrementAndGet();
-        drain();
+        this.permits.incrementAndGet();
+        this.drain();
     }
 
     private void drain() {
         while (true) {
-            int current = permits.get();
-            if (current <= 0 || waiters.peek() == null) {
+            int current = this.permits.get();
+            if (current <= 0 || this.waiters.peek() == null) {
                 return;
             }
-            if (!permits.compareAndSet(current, current - 1)) {
+            if (!this.permits.compareAndSet(current, current - 1)) {
                 continue;
             }
-            CompletableFuture<Void> next = waiters.poll();
+            CompletableFuture<Void> next = this.waiters.poll();
             if (next == null) {
-                permits.incrementAndGet();
+                this.permits.incrementAndGet();
                 continue;
             }
             if (!next.complete(null)) {
-                permits.incrementAndGet();
+                this.permits.incrementAndGet();
             }
         }
     }

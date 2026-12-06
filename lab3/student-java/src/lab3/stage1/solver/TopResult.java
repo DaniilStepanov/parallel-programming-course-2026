@@ -8,7 +8,13 @@ package lab3.stage1.solver;
 interface TopResult {
 
     /** Consider adding a route; the implementation keeps only the best {@code K} seen so far. */
-    void offer(int flightId1, int flightId2, int flightId3, int price, int travelMinutes);
+    void offer(
+            int flightId1,
+            int flightId2,
+            int flightId3,
+            int price,
+            int travelMinutes
+    );
 
     /** Price of the worst route currently kept, or {@code Integer.MAX_VALUE} while fewer than K are held. */
     int worstPrice();

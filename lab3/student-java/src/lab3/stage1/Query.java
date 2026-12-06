@@ -22,9 +22,17 @@ public final class Query {
         this.day = day;
     }
 
-    public String from() { return this.from; }
-    public String to() { return this.to; }
-    public int day() { return this.day; }
+    public String from() {
+        return this.from;
+    }
+
+    public String to() {
+        return this.to;
+    }
+
+    public int day() {
+        return this.day;
+    }
 
     /** Resolves the airport codes to ids once, ahead of the timed search. */
     public void resolveIds(Schedule schedule) {
@@ -32,14 +40,19 @@ public final class Query {
         this.toId = schedule.airportId(this.to);
     }
 
-    public int fromId() { return this.fromId; }
-    public int toId() { return this.toId; }
+    public int fromId() {
+        return this.fromId;
+    }
+
+    public int toId() {
+        return this.toId;
+    }
 
     public static Query parseLine(String line) {
         line = line.trim();
         assert !line.isEmpty() : "empty route line";
 
-        Matcher matcher = LINE_PATTERN.matcher(line);
+        Matcher matcher = Query.LINE_PATTERN.matcher(line);
         boolean matched = matcher.matches();
         assert matched : "invalid format for query: " + line;
 

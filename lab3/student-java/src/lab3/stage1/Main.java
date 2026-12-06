@@ -27,7 +27,7 @@ public final class Main {
 
         Schedule schedule = Schedule.open(args.schedulePath);
         Index index = new Index(schedule);
-        QuerySolver solver = createSolver(args, schedule, index);
+        QuerySolver solver = Main.createSolver(args, schedule, index);
 
         List<Query> queries = new ArrayList<>();
         try (BufferedReader queriesReader = Files.newBufferedReader(args.queriesPath)) {
@@ -41,9 +41,9 @@ public final class Main {
 
         boolean measure = args.warmup != 0 || args.runs != 1;
         if (measure) {
-            runMeasurements(args, solver, queries);
+            Main.runMeasurements(args, solver, queries);
         } else {
-            runSingle(args, solver, queries);
+            Main.runSingle(args, solver, queries);
         }
 
         if (solver instanceof AutoCloseable closeable) {
@@ -61,11 +61,22 @@ public final class Main {
             QuerySolver.QueryResult result = solver.solve(query);
             long elapsedMs = (System.nanoTime() - startNanos) / 1_000_000;
 
-            System.out.printf("Q%d %s %s %d count=%d ms=%d%n",
-                    queryNumber, query.from(), query.to(), query.day(), result.count(), elapsedMs);
+            System.out.printf(
+                    "Q%d %s %s %d count=%d ms=%d%n",
+                    queryNumber,
+                    query.from(),
+                    query.to(),
+                    query.day(),
+                    result.count(),
+                    elapsedMs
+            );
             for (QuerySolver.RouteRes route : result.top()) {
-                System.out.printf("  %d %d %s%n",
-                        route.price(), route.time(), join(route.flightIds(), "-"));
+                System.out.printf(
+                        "  %d %d %s%n",
+                        route.price(),
+                        route.time(),
+                        Main.join(route.flightIds(), "-")
+                );
             }
             queryNumber++;
         }
@@ -82,10 +93,20 @@ public final class Main {
                 long startNanos = System.nanoTime();
                 QuerySolver.QueryResult result = solver.solve(query);
                 long elapsedMs = (System.nanoTime() - startNanos) / 1_000_000;
-                System.out.printf("%d,%s,%s,%d,%s,%d,%d,%d,%d,%d,%s%n",
-                        queryNumber, query.from(), query.to(), query.day(),
-                        args.solver, args.threads, args.threshold, run, elapsedMs, result.count(),
-                        threadWorkCsv(solver));
+                System.out.printf(
+                        "%d,%s,%s,%d,%s,%d,%d,%d,%d,%d,%s%n",
+                        queryNumber,
+                        query.from(),
+                        query.to(),
+                        query.day(),
+                        args.solver,
+                        args.threads,
+                        args.threshold,
+                        run,
+                        elapsedMs,
+                        result.count(),
+                        Main.threadWorkCsv(solver)
+                );
             }
             queryNumber++;
         }
@@ -122,7 +143,12 @@ public final class Main {
     private static QuerySolver createSolver(Args args, Schedule schedule, Index index) {
         return switch (args.solver) {
             case "sequential", "seq" -> new SequentialQuerySolver(schedule, index);
-            case "forkjoin", "fj" -> new ForkJoinSolver(schedule, index, args.threads, args.threshold);
+            case "forkjoin", "fj" -> new ForkJoinSolver(
+                    schedule,
+                    index,
+                    args.threads,
+                    args.threshold
+            );
             case "stream" -> new StreamSolver(schedule, index, args.threads);
             default -> {
                 assert false : "unknown solver " + args.solver
@@ -149,10 +175,10 @@ public final class Main {
                     case "--queries" -> parsed.queriesPath = Path.of(commandLineArguments[++i]);
                     case "--schedule" -> parsed.schedulePath = Path.of(commandLineArguments[++i]);
                     case "--solver" -> parsed.solver = commandLineArguments[++i];
-                    case "--threads" -> parsed.threads = parseInt(commandLineArguments[++i]);
-                    case "--threshold" -> parsed.threshold = parseInt(commandLineArguments[++i]);
-                    case "--warmup" -> parsed.warmup = parseInt(commandLineArguments[++i]);
-                    case "--runs" -> parsed.runs = parseInt(commandLineArguments[++i]);
+                    case "--threads" -> parsed.threads = Args.parseInt(commandLineArguments[++i]);
+                    case "--threshold" -> parsed.threshold = Args.parseInt(commandLineArguments[++i]);
+                    case "--warmup" -> parsed.warmup = Args.parseInt(commandLineArguments[++i]);
+                    case "--runs" -> parsed.runs = Args.parseInt(commandLineArguments[++i]);
                     default -> {
                         assert false : "unknown argument: " + commandLineArguments[i];
                         throw new AssertionError("unknown argument: " + commandLineArguments[i]);

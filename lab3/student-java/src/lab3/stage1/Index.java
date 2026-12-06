@@ -62,9 +62,9 @@ public final class Index {
 
         for (int flight = 0; flight < schedule.nFlights; flight++) {
             int source = schedule.from(flight);
-            this.directKeys[source][--directCount[source]] = pack(0, schedule.dep(flight), flight);
+            this.directKeys[source][--directCount[source]] = Index.pack(0, schedule.dep(flight), flight);
             int dest = schedule.to(flight);
-            this.reverseKeys[dest][--reverseCount[dest]] = pack(source, schedule.dep(flight), flight);
+            this.reverseKeys[dest][--reverseCount[dest]] = Index.pack(source, schedule.dep(flight), flight);
         }
 
         java.util.stream.IntStream.range(0, airports).parallel().forEach(this::buildBucket);
@@ -78,7 +78,7 @@ public final class Index {
         int[] price = new int[directSize];
         int[] to = new int[directSize];
         for (int i = 0; i < directSize; i++) {
-            int id = unpackId(scheduleDirect[i]);
+            int id = Index.unpackId(scheduleDirect[i]);
             arr[i] = this.schedule.arr(id);
             price[i] = this.schedule.price(id);
             to[i] = this.schedule.to(id);
@@ -93,32 +93,37 @@ public final class Index {
         int[] reverseArr = new int[reverseSize];
         int[] reversePrice = new int[reverseSize];
         for (int i = 0; i < reverseSize; i++) {
-            int id = unpackId(reverseList[i]);
+            int id = Index.unpackId(reverseList[i]);
             reverseArr[i] = this.schedule.arr(id);
             reversePrice[i] = this.schedule.price(id);
         }
         this.reverseArr[airport] = reverseArr;
         this.reversePrice[airport] = reversePrice;
-        this.reverseOffsets[airport] = buildOffsets(reverseList, this.schedule.nAirports);
+        this.reverseOffsets[airport] = Index.buildOffsets(reverseList, this.schedule.nAirports);
     }
 
     /** Index range of all flights out of {@code airport} with departure in [after, before] inclusive. */
     public long directRange(int airport, int after, int before) {
         long[] keys = this.directKeys[airport];
-        int from = lowerBound(keys, 0, keys.length, pack(0, after, 0));
-        int to = upperBound(keys, from, keys.length, pack(0, before, (int) ID_BITS));
-        return range(from, to);
+        int from = Index.lowerBound(keys, 0, keys.length, Index.pack(0, after, 0));
+        int to = Index.upperBound(keys, from, keys.length, Index.pack(0, before, (int) Index.ID_BITS));
+        return Index.range(from, to);
     }
 
     /** Index range of flights otherEnd -> {@code destAirport} with departure in [after, before] inclusive. */
-    public long reverseRange(int destAirport, int otherEnd, int after, int before) {
+    public long reverseRange(
+            int destAirport,
+            int otherEnd,
+            int after,
+            int before
+    ) {
         long[] keys = this.reverseKeys[destAirport];
         int[] offsets = this.reverseOffsets[destAirport];
         int sliceStart = offsets[otherEnd];
         int sliceEnd = offsets[otherEnd + 1];
-        int from = lowerBound(keys, sliceStart, sliceEnd, pack(otherEnd, after, 0));
-        int to = upperBound(keys, from, sliceEnd, pack(otherEnd, before, (int) ID_BITS));
-        return range(from, to);
+        int from = Index.lowerBound(keys, sliceStart, sliceEnd, Index.pack(otherEnd, after, 0));
+        int to = Index.upperBound(keys, from, sliceEnd, Index.pack(otherEnd, before, (int) Index.ID_BITS));
+        return Index.range(from, to);
     }
 
     public static int rangeFrom(long range) {
@@ -134,11 +139,11 @@ public final class Index {
     }
 
     int directDep(int airport, int pos) {
-        return (int) ((this.directKeys[airport][pos] >>> DEP_SHIFT) & DEP_MASK);
+        return (int) ((this.directKeys[airport][pos] >>> Index.DEP_SHIFT) & Index.DEP_MASK);
     }
 
     int directId(int airport, int pos) {
-        return unpackId(this.directKeys[airport][pos]);
+        return Index.unpackId(this.directKeys[airport][pos]);
     }
 
     int directArr(int airport, int pos) {
@@ -154,7 +159,7 @@ public final class Index {
     }
 
     int reverseId(int destAirport, int pos) {
-        return unpackId(this.reverseKeys[destAirport][pos]);
+        return Index.unpackId(this.reverseKeys[destAirport][pos]);
     }
 
     int reverseArr(int destAirport, int pos) {
@@ -194,22 +199,24 @@ public final class Index {
     }
 
     public static int unpackId(long packed) {
-        return (int) (packed & ID_BITS);
+        return (int) (packed & Index.ID_BITS);
     }
 
     private static int unpackOther(long packed) {
-        return (int) (packed >>> OTHER_SHIFT);
+        return (int) (packed >>> Index.OTHER_SHIFT);
     }
 
     private static long pack(int otherEnd, int dep, int flightId) {
-        return ((long) otherEnd << OTHER_SHIFT) | ((dep & DEP_MASK) << DEP_SHIFT) | (flightId & ID_BITS);
+        return ((long) otherEnd << Index.OTHER_SHIFT)
+                | ((dep & Index.DEP_MASK) << Index.DEP_SHIFT)
+                | (flightId & Index.ID_BITS);
     }
 
     private static int[] buildOffsets(long[] keys, int nAirports) {
         int[] offsets = new int[nAirports + 1];
         int prevEnd = 0;
         for (int i = 0; i < keys.length; i++) {
-            int otherEnd = unpackOther(keys[i]);
+            int otherEnd = Index.unpackOther(keys[i]);
             while (prevEnd < otherEnd) {
                 offsets[++prevEnd] = i;
             }
@@ -220,7 +227,12 @@ public final class Index {
         return offsets;
     }
 
-    private static int lowerBound(long[] arr, int lo, int hi, long target) {
+    private static int lowerBound(
+            long[] arr,
+            int lo,
+            int hi,
+            long target
+    ) {
         while (lo < hi) {
             int mid = (lo + hi) >>> 1;
             if (arr[mid] < target) {
@@ -232,7 +244,12 @@ public final class Index {
         return lo;
     }
 
-    private static int upperBound(long[] arr, int lo, int hi, long target) {
+    private static int upperBound(
+            long[] arr,
+            int lo,
+            int hi,
+            long target
+    ) {
         while (lo < hi) {
             int mid = (lo + hi) >>> 1;
             if (arr[mid] <= target) {

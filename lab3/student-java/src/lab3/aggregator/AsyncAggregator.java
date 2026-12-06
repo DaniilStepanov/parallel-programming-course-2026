@@ -60,7 +60,9 @@ public class AsyncAggregator implements Aggregator {
                 .flatMap(r -> r.flights().stream())
                 .map(Flight::priceKey)
                 .collect(Collectors.toUnmodifiableSet());
-        if (keys.isEmpty()) return CompletableFuture.completedFuture(Answer.of(s, List.of()));
+        if (keys.isEmpty()) {
+            return CompletableFuture.completedFuture(Answer.of(s, List.of()));
+        }
 
         Map<PriceKey, PriceResult> results = new ConcurrentHashMap<>();
         CompletableFuture<Answer> result = new CompletableFuture<>();
@@ -70,15 +72,18 @@ public class AsyncAggregator implements Aggregator {
         AtomicBoolean done = new AtomicBoolean();
 
         for (PriceKey key : keys) {
-            CompletableFuture<Void> permit = limits.get(key.airline()).acquire();
+            CompletableFuture<Void> permit = this.limits.get(key.airline()).acquire();
             permits.add(permit);
             tasks.add(permit.thenComposeAsync(
-                    v -> fetchWithRetry(key, s, activeCalls, done)
+                    v -> this.fetchWithRetry(key, s, activeCalls, done)
                             .thenAccept(res -> {
-                                if (res != null && res.ok()) results.put(key, res);
+                                if (res != null && res.ok()) {
+                                    results.put(key, res);
+                                }
                             })
-                            .whenComplete((r, err) -> limits.get(key.airline()).release()),
-                    workers));
+                            .whenComplete((r, err) -> this.limits.get(key.airline()).release()),
+                    this.workers
+            ));
         }
 
         CompletableFuture.allOf(tasks.toArray(CompletableFuture[]::new)).thenRun(() -> {
@@ -87,21 +92,23 @@ public class AsyncAggregator implements Aggregator {
             }
         });
 
-        ScheduledFuture<?> deadlineTask = timer.schedule(() -> {
+        ScheduledFuture<?> deadlineTask = this.timer.schedule(() -> {
             if (done.compareAndSet(false, true)) {
                 permits.forEach(p -> p.cancel(false));
                 activeCalls.forEach((key, call) -> {
                     if (!call.cancel()) {
                         try {
                             PriceResult res = call.future().getNow(null);
-                            if (res != null && res.ok()) results.put(key, res);
+                            if (res != null && res.ok()) {
+                                results.put(key, res);
+                            }
                         } catch (CancellationException | CompletionException ignored) {
                         }
                     }
                 });
                 result.complete(RouteResultUtils.buildAnswer(s, results));
             }
-        }, Math.max(0, s.remainingNanos() - MARGIN_NANOS), TimeUnit.NANOSECONDS);
+        }, Math.max(0, s.remainingNanos() - AsyncAggregator.MARGIN_NANOS), TimeUnit.NANOSECONDS);
         result.thenRun(() -> deadlineTask.cancel(false));
 
         return result;
@@ -109,16 +116,20 @@ public class AsyncAggregator implements Aggregator {
 
     @Override
     public void close() throws Exception {
-        timer.shutdownNow();
-        workers.close();
+        this.timer.shutdownNow();
+        this.workers.close();
     }
 
     private CompletableFuture<PriceResult> fetchWithRetry(
-            PriceKey key, Search s, Map<PriceKey, PriceCall> activeCalls, AtomicBoolean done) {
-        if (done.get() || s.remainingNanos() <= MARGIN_NANOS) {
+            PriceKey key,
+            Search s,
+            Map<PriceKey, PriceCall> activeCalls,
+            AtomicBoolean done
+    ) {
+        if (done.get() || s.remainingNanos() <= AsyncAggregator.MARGIN_NANOS) {
             return CompletableFuture.completedFuture(null);
         }
-        PriceCall call = client.getAsync(key, s.id());
+        PriceCall call = this.client.getAsync(key, s.id());
         activeCalls.put(key, call);
         if (done.get()) {
             activeCalls.remove(key, call);
@@ -128,10 +139,10 @@ public class AsyncAggregator implements Aggregator {
 
         return call.future().thenComposeAsync(res -> {
             activeCalls.remove(key, call);
-            if (res.kind() == PriceResult.Kind.ERR && s.remainingNanos() > MARGIN_NANOS) {
-                return fetchWithRetry(key, s, activeCalls, done);
+            if (res.kind() == PriceResult.Kind.ERR && s.remainingNanos() > AsyncAggregator.MARGIN_NANOS) {
+                return this.fetchWithRetry(key, s, activeCalls, done);
             }
             return CompletableFuture.completedFuture(res);
-        }, workers);
+        }, this.workers);
     }
 }

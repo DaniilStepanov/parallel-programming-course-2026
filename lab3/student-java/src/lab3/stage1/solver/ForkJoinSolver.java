@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * only ever shrinks and never goes below the true global worst, so it can never cause a top-K route to be
  * dropped. This is the main algorithmic win over a per-slice bound alone.
  */
-public final class ForkJoinSolver implements QuerySolver {
+public final class ForkJoinSolver implements QuerySolver, AutoCloseable {
     private static final int CAPACITY = 10;
 
     private final Schedule schedule;
@@ -47,16 +47,7 @@ public final class ForkJoinSolver implements QuerySolver {
         this.schedule = schedule;
         this.index = index;
         this.threshold = threshold;
-        this.pool = new ForkJoinPool(
-                threads,
-                forkJoinPool -> {
-                    java.util.concurrent.ForkJoinWorkerThread worker =
-                            ForkJoinPool.defaultForkJoinWorkerThreadFactory.newThread(forkJoinPool);
-                    worker.setDaemon(true);
-                    return worker;
-                },
-                null,
-                false);
+        this.pool = new ForkJoinPool(threads);
         this.workerLanes = threads + 1; // per pool worker plus a lane for any non-worker caller
     }
 
@@ -76,8 +67,15 @@ public final class ForkJoinSolver implements QuerySolver {
         long[] work = new long[this.workerLanes];
         AtomicInteger shared = new AtomicInteger(Integer.MAX_VALUE);
         FirstLegTask task = new FirstLegTask(
-                this.index, originAirport, destinationAirport, start, end, this.threshold,
-                shared, work);
+                this.index,
+                originAirport,
+                destinationAirport,
+                start,
+                end,
+                this.threshold,
+                shared,
+                work
+        );
         QuerySolver.QueryResult result = this.pool.invoke(task);
         this.lastThreadWork = work;
         long total = 0L;
@@ -99,6 +97,12 @@ public final class ForkJoinSolver implements QuerySolver {
         return this.lastTotalWork;
     }
 
+    /** Releases the dedicated pool's threads. Safe to call once no more queries will be issued. */
+    @Override
+    public void close() {
+        this.pool.shutdown();
+    }
+
     /**
      * A contiguous range of first-leg rows {@code [f1Start, f1End)}. Split by row count at the midpoint; a range
      * of exactly one first flight is forwarded to a {@link SecondRangeTask} over that flight's second-leg window.
@@ -113,8 +117,16 @@ public final class ForkJoinSolver implements QuerySolver {
         private final AtomicInteger shared;
         private final long[] work;
 
-        private FirstLegTask(Index index, int originAirport, int destinationAirport,
-                             int f1Start, int f1End, int threshold, AtomicInteger shared, long[] work) {
+        private FirstLegTask(
+                Index index,
+                int originAirport,
+                int destinationAirport,
+                int f1Start,
+                int f1End,
+                int threshold,
+                AtomicInteger shared,
+                long[] work
+        ) {
             this.index = index;
             this.originAirport = originAirport;
             this.destinationAirport = destinationAirport;
@@ -143,33 +155,64 @@ public final class ForkJoinSolver implements QuerySolver {
                     // One-flight route for this first leg.
                     long range = RouteSearch.secondLegRange(this.index, this.originAirport, this.f1Start);
                     LocalTopK topK = new LocalTopK();
-                    long count = RouteSearch.searchSingleFirst(this.index, topK, this.originAirport,
-                            this.destinationAirport, this.f1Start, Index.rangeFrom(range), Index.rangeTo(range),
-                            this.shared);
+                    long count = RouteSearch.searchSingleFirst(
+                            this.index,
+                            topK,
+                            this.originAirport,
+                            this.destinationAirport,
+                            this.f1Start,
+                            Index.rangeFrom(range),
+                            Index.rangeTo(range),
+                            this.shared
+                    );
                     this.account(count);
                     this.share(topK);
                     return new QuerySolver.QueryResult(count, topK.sorted());
                 }
                 long secondRange = RouteSearch.secondLegRange(this.index, this.originAirport, this.f1Start);
-                SecondRangeTask node = new SecondRangeTask(this.index, this.originAirport, this.destinationAirport,
-                        this.f1Start, Index.rangeFrom(secondRange), Index.rangeTo(secondRange),
-                        this.threshold, this.shared, this.work);
+                SecondRangeTask node = new SecondRangeTask(
+                        this.index,
+                        this.originAirport,
+                        this.destinationAirport,
+                        this.f1Start,
+                        Index.rangeFrom(secondRange),
+                        Index.rangeTo(secondRange),
+                        this.threshold,
+                        this.shared,
+                        this.work
+                );
                 return node.compute();
             }
 
             int mid = this.f1Start + (span >>> 1);
-            FirstLegTask left = new FirstLegTask(this.index, this.originAirport, this.destinationAirport,
-                    this.f1Start, mid, this.threshold, this.shared, this.work);
-            FirstLegTask right = new FirstLegTask(this.index, this.originAirport, this.destinationAirport,
-                    mid, this.f1End, this.threshold, this.shared, this.work);
+            FirstLegTask left = new FirstLegTask(
+                    this.index,
+                    this.originAirport,
+                    this.destinationAirport,
+                    this.f1Start,
+                    mid,
+                    this.threshold,
+                    this.shared,
+                    this.work
+            );
+            FirstLegTask right = new FirstLegTask(
+                    this.index,
+                    this.originAirport,
+                    this.destinationAirport,
+                    mid,
+                    this.f1End,
+                    this.threshold,
+                    this.shared,
+                    this.work
+            );
 
             left.fork();
             QuerySolver.QueryResult rightResult = right.compute();
             QuerySolver.QueryResult leftResult = left.join();
-            return merge(leftResult, rightResult);
+            return ForkJoinSolver.merge(leftResult, rightResult);
         }
 
-private void account(long routes) {
+        private void account(long routes) {
             if (routes != 0L) {
                 this.work[this.workerIndex()] += routes;
             }
@@ -196,8 +239,17 @@ private void account(long routes) {
         private final AtomicInteger shared;
         private final long[] work;
 
-        private SecondRangeTask(Index index, int originAirport, int destinationAirport, int f1,
-                                int f2Start, int f2End, int threshold, AtomicInteger shared, long[] work) {
+        private SecondRangeTask(
+                Index index,
+                int originAirport,
+                int destinationAirport,
+                int f1,
+                int f2Start,
+                int f2End,
+                int threshold,
+                AtomicInteger shared,
+                long[] work
+        ) {
             this.index = index;
             this.originAirport = originAirport;
             this.destinationAirport = destinationAirport;
@@ -223,24 +275,49 @@ private void account(long routes) {
             int span = this.f2End - this.f2Start;
             if (span <= this.threshold) {
                 LocalTopK topK = new LocalTopK();
-                long count = RouteSearch.searchSingleFirst(this.index, topK,
-                        this.originAirport, this.destinationAirport, this.f1, this.f2Start, this.f2End,
-                        this.shared);
+                long count = RouteSearch.searchSingleFirst(
+                        this.index,
+                        topK,
+                        this.originAirport,
+                        this.destinationAirport,
+                        this.f1,
+                        this.f2Start,
+                        this.f2End,
+                        this.shared
+                );
                 this.account(count);
                 this.share(topK);
                 return new QuerySolver.QueryResult(count, topK.sorted());
             }
 
             int mid = this.f2Start + (span >>> 1);
-            SecondRangeTask left = new SecondRangeTask(this.index, this.originAirport, this.destinationAirport,
-                    this.f1, this.f2Start, mid, this.threshold, this.shared, this.work);
-            SecondRangeTask right = new SecondRangeTask(this.index, this.originAirport, this.destinationAirport,
-                    this.f1, mid, this.f2End, this.threshold, this.shared, this.work);
+            SecondRangeTask left = new SecondRangeTask(
+                    this.index,
+                    this.originAirport,
+                    this.destinationAirport,
+                    this.f1,
+                    this.f2Start,
+                    mid,
+                    this.threshold,
+                    this.shared,
+                    this.work
+            );
+            SecondRangeTask right = new SecondRangeTask(
+                    this.index,
+                    this.originAirport,
+                    this.destinationAirport,
+                    this.f1,
+                    mid,
+                    this.f2End,
+                    this.threshold,
+                    this.shared,
+                    this.work
+            );
 
             left.fork();
             QuerySolver.QueryResult rightResult = right.compute();
             QuerySolver.QueryResult leftResult = left.join();
-            return merge(leftResult, rightResult);
+            return ForkJoinSolver.merge(leftResult, rightResult);
         }
 
         private void account(long routes) {
@@ -260,7 +337,10 @@ private void account(long routes) {
     }
 
     /** Global top-K over the union of two child top-Ks; counts are additive. */
-    private static QuerySolver.QueryResult merge(QuerySolver.QueryResult left, QuerySolver.QueryResult right) {
+    private static QuerySolver.QueryResult merge(
+            QuerySolver.QueryResult left,
+            QuerySolver.QueryResult right
+    ) {
         long count = left.count() + right.count();
 
         int total = left.top().size() + right.top().size();
@@ -274,7 +354,7 @@ private void account(long routes) {
         }
 
         Arrays.sort(candidates, Route.ORDERING);
-        int kept = Math.min(CAPACITY, total);
+        int kept = Math.min(ForkJoinSolver.CAPACITY, total);
         List<QuerySolver.RouteRes> top = new ArrayList<>(kept);
         for (int j = 0; j < kept; j++) {
             top.add(candidates[j].toResult());
@@ -286,26 +366,47 @@ private void account(long routes) {
     private static final class LocalTopK implements TopResult {
         private static final Comparator<Route> WORST_FIRST = Route.ORDERING.reversed();
 
-        private final PriorityQueue<Route> worstFirst = new PriorityQueue<>(CAPACITY + 1, WORST_FIRST);
+        private final PriorityQueue<Route> worstFirst = new PriorityQueue<>(
+                ForkJoinSolver.CAPACITY + 1,
+                LocalTopK.WORST_FIRST
+        );
 
         @Override
         public int worstPrice() {
-            return this.worstFirst.size() < CAPACITY
+            return this.worstFirst.size() < ForkJoinSolver.CAPACITY
                     ? Integer.MAX_VALUE
                     : this.worstFirst.peek().price;
         }
 
         @Override
-        public void offer(int flightId1, int flightId2, int flightId3, int price, int travelMinutes) {
-            if (this.worstFirst.size() < CAPACITY) {
-                this.worstFirst.add(new Route(price, travelMinutes, flightId1, flightId2, flightId3));
+        public void offer(
+                int flightId1,
+                int flightId2,
+                int flightId3,
+                int price,
+                int travelMinutes
+        ) {
+            if (this.worstFirst.size() < ForkJoinSolver.CAPACITY) {
+                this.worstFirst.add(new Route(
+                        price,
+                        travelMinutes,
+                        flightId1,
+                        flightId2,
+                        flightId3
+                ));
                 return;
             }
             Route worst = this.worstFirst.peek();
             if (price > worst.price) {
                 return;
             }
-            Route candidate = new Route(price, travelMinutes, flightId1, flightId2, flightId3);
+            Route candidate = new Route(
+                    price,
+                    travelMinutes,
+                    flightId1,
+                    flightId2,
+                    flightId3
+            );
             if (candidate.compareTo(worst) < 0) {
                 this.worstFirst.poll();
                 this.worstFirst.add(candidate);

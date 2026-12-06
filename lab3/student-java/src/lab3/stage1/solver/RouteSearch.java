@@ -18,8 +18,23 @@ final class RouteSearch {
     static final int MAX_TRANSFER_MINUTES = 360;
 
     /** Scans first legs {@code [f1Start, f1End)} of the already-resolved origin day range, writing into {@code sink}. */
-    static long search(Index index, TopResult sink, int originAirport, int destinationAirport, int f1Start, int f1End) {
-        return search(index, sink, originAirport, destinationAirport, f1Start, f1End, null);
+    static long search(
+            Index index,
+            TopResult sink,
+            int originAirport,
+            int destinationAirport,
+            int f1Start,
+            int f1End
+    ) {
+        return RouteSearch.search(
+                index,
+                sink,
+                originAirport,
+                destinationAirport,
+                f1Start,
+                f1End,
+                null
+        );
     }
 
     /**
@@ -28,8 +43,15 @@ final class RouteSearch {
      * sink's own bound) as the worst price for pruning third legs, so a cheap route found by any worker lets every
      * worker prune harder. The bound never shrinks below the true global worst, so no top-K candidate is dropped.
      */
-    static long search(Index index, TopResult sink, int originAirport, int destinationAirport,
-                       int f1Start, int f1End, java.util.concurrent.atomic.AtomicInteger shared) {
+    static long search(
+            Index index,
+            TopResult sink,
+            int originAirport,
+            int destinationAirport,
+            int f1Start,
+            int f1End,
+            java.util.concurrent.atomic.AtomicInteger shared
+    ) {
         long count = 0L;
 
         long[] originKeys = index.directKeysOf(originAirport);
@@ -46,15 +68,31 @@ final class RouteSearch {
 
             if (firstTo == destinationAirport) {
                 count++;
-                sink.offer(firstId, -1, -1, firstPrice, firstArr - firstDep);
+                sink.offer(
+                        firstId,
+                        -1,
+                        -1,
+                        firstPrice,
+                        firstArr - firstDep
+                );
                 continue;
             }
 
             long secondRange = index.directRange(
-                    firstTo, firstArr + MIN_TRANSFER_MINUTES, firstArr + MAX_TRANSFER_MINUTES);
-            count += searchSecondRange(
-                    index, sink, originAirport, destinationAirport, firstDep, firstPrice, firstId,
-                    firstTo, Index.rangeFrom(secondRange), Index.rangeTo(secondRange), shared);
+                    firstTo, firstArr + RouteSearch.MIN_TRANSFER_MINUTES, firstArr + RouteSearch.MAX_TRANSFER_MINUTES);
+            count += RouteSearch.searchSecondRange(
+                    index,
+                    sink,
+                    originAirport,
+                    destinationAirport,
+                    firstDep,
+                    firstPrice,
+                    firstId,
+                    firstTo,
+                    Index.rangeFrom(secondRange),
+                    Index.rangeTo(secondRange),
+                    shared
+            );
         }
 
         return count;
@@ -67,7 +105,8 @@ final class RouteSearch {
     static long secondLegRange(Index index, int originAirport, int f1) {
         int firstTo = index.directToOf(originAirport)[f1];
         int firstArr = index.directArrOf(originAirport)[f1];
-        return index.directRange(firstTo, firstArr + MIN_TRANSFER_MINUTES, firstArr + MAX_TRANSFER_MINUTES);
+        return index.directRange(
+                firstTo, firstArr + RouteSearch.MIN_TRANSFER_MINUTES, firstArr + RouteSearch.MAX_TRANSFER_MINUTES);
     }
 
     /**
@@ -76,14 +115,38 @@ final class RouteSearch {
      * that starts at the row (used as the "first" of the slices), so splitting a heavy first flight across
      * threads neither duplicates nor loses that route.
      */
-    static long searchSingleFirst(Index index, TopResult sink, int originAirport, int destinationAirport,
-                                  int f1, int f2Start, int f2End) {
-        return searchSingleFirst(index, sink, originAirport, destinationAirport, f1, f2Start, f2End, null);
+    static long searchSingleFirst(
+            Index index,
+            TopResult sink,
+            int originAirport,
+            int destinationAirport,
+            int f1,
+            int f2Start,
+            int f2End
+    ) {
+        return RouteSearch.searchSingleFirst(
+                index,
+                sink,
+                originAirport,
+                destinationAirport,
+                f1,
+                f2Start,
+                f2End,
+                null
+        );
     }
 
     /** Like {@link #searchSingleFirst(Index, TopResult, int, int, int, int, int)} with a shared external prune bound. */
-    static long searchSingleFirst(Index index, TopResult sink, int originAirport, int destinationAirport,
-                                  int f1, int f2Start, int f2End, java.util.concurrent.atomic.AtomicInteger shared) {
+    static long searchSingleFirst(
+            Index index,
+            TopResult sink,
+            int originAirport,
+            int destinationAirport,
+            int f1,
+            int f2Start,
+            int f2End,
+            java.util.concurrent.atomic.AtomicInteger shared
+    ) {
         int firstTo = index.directToOf(originAirport)[f1];
         int firstDep = (int) ((index.directKeysOf(originAirport)[f1] >>> 25) & 0xFFFFFFL);
         int firstArr = index.directArrOf(originAirport)[f1];
@@ -91,30 +154,76 @@ final class RouteSearch {
         int firstId = Index.unpackId(index.directKeysOf(originAirport)[f1]);
 
         if (firstTo == destinationAirport) {
-            if (f2Start == Index.rangeFrom(secondLegRange(index, originAirport, f1))) {
-                sink.offer(firstId, -1, -1, firstPrice, firstArr - firstDep);
+            if (f2Start == Index.rangeFrom(RouteSearch.secondLegRange(index, originAirport, f1))) {
+                sink.offer(
+                        firstId,
+                        -1,
+                        -1,
+                        firstPrice,
+                        firstArr - firstDep
+                );
                 return 1L;
             }
             return 0L;
         }
 
-        return searchSecondRange(index, sink, originAirport, destinationAirport, firstDep, firstPrice, firstId,
-                firstTo, f2Start, f2End, shared);
+        return RouteSearch.searchSecondRange(
+                index,
+                sink,
+                originAirport,
+                destinationAirport,
+                firstDep,
+                firstPrice,
+                firstId,
+                firstTo,
+                f2Start,
+                f2End,
+                shared
+        );
     }
 
     /** Scans second legs {@code [f2Start, f2End)} out of {@code secondAirport} and any completing third legs. */
     private static long searchSecondRange(
-            Index index, TopResult sink, int fromAirport, int destinationAirport,
-            int firstDep, int firstPrice, int firstId, int secondAirport, int f2Start, int f2End) {
-        return searchSecondRange(index, sink, fromAirport, destinationAirport, firstDep, firstPrice, firstId,
-                secondAirport, f2Start, f2End, null);
+            Index index,
+            TopResult sink,
+            int fromAirport,
+            int destinationAirport,
+            int firstDep,
+            int firstPrice,
+            int firstId,
+            int secondAirport,
+            int f2Start,
+            int f2End
+    ) {
+        return RouteSearch.searchSecondRange(
+                index,
+                sink,
+                fromAirport,
+                destinationAirport,
+                firstDep,
+                firstPrice,
+                firstId,
+                secondAirport,
+                f2Start,
+                f2End,
+                null
+        );
     }
 
     /** Second-leg scan with an optional shared external prune bound. */
     private static long searchSecondRange(
-            Index index, TopResult sink, int fromAirport, int destinationAirport,
-            int firstDep, int firstPrice, int firstId, int secondAirport, int f2Start, int f2End,
-            java.util.concurrent.atomic.AtomicInteger shared) {
+            Index index,
+            TopResult sink,
+            int fromAirport,
+            int destinationAirport,
+            int firstDep,
+            int firstPrice,
+            int firstId,
+            int secondAirport,
+            int f2Start,
+            int f2End,
+            java.util.concurrent.atomic.AtomicInteger shared
+    ) {
         long found = 0L;
         int worstPrice = sink.worstPrice();
         if (shared != null && shared.get() < worstPrice) {
@@ -142,7 +251,13 @@ final class RouteSearch {
 
             if (secondToAirport == destinationAirport) {
                 found++;
-                sink.offer(firstId, secondId, -1, basePrice, secondArrival - firstDep);
+                sink.offer(
+                        firstId,
+                        secondId,
+                        -1,
+                        basePrice,
+                        secondArrival - firstDep
+                );
                 int tightened = sink.worstPrice();
                 if (tightened < worstPrice) {
                     worstPrice = tightened;
@@ -151,8 +266,11 @@ final class RouteSearch {
             }
 
             long thirdRange = index.reverseRange(
-                    destinationAirport, secondToAirport, secondArrival + MIN_TRANSFER_MINUTES,
-                    secondArrival + MAX_TRANSFER_MINUTES);
+                    destinationAirport,
+                    secondToAirport,
+                    secondArrival + RouteSearch.MIN_TRANSFER_MINUTES,
+                    secondArrival + RouteSearch.MAX_TRANSFER_MINUTES
+            );
             int f3Start = Index.rangeFrom(thirdRange);
             int f3End = Index.rangeTo(thirdRange);
             found += f3End - f3Start;
@@ -165,8 +283,13 @@ final class RouteSearch {
             for (int f3 = f3Start; f3 < f3End; f3++) {
                 int f3Price = destReversePrice[f3];
                 if (f3Price <= maxF3Price) {
-                    sink.offer(firstId, secondId, Index.unpackId(destReverseKeys[f3]),
-                            basePrice + f3Price, destReverseArr[f3] - firstDep);
+                    sink.offer(
+                            firstId,
+                            secondId,
+                            Index.unpackId(destReverseKeys[f3]),
+                            basePrice + f3Price,
+                            destReverseArr[f3] - firstDep
+                    );
 
                     int refreshed = sink.worstPrice();
                     if (refreshed < worstPrice) {
