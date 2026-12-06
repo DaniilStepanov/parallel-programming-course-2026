@@ -10,6 +10,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.PriorityQueue;
 import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collector;
 import java.util.stream.IntStream;
 
@@ -75,10 +76,11 @@ public final class StreamSolver implements QuerySolver, AutoCloseable {
         // region Run the parallel stream inside our dedicated pool. Any parallel stream evaluated on a thread
         // that is itself a worker of `pool` inherits that pool's parallelism, so submitting the stream here
         // forces it to use `pool` and its thread count instead of ForkJoinPool.commonPool().
+        AtomicInteger shared = new AtomicInteger(Integer.MAX_VALUE);
         QuerySolver.QueryResult result = this.pool.submit(() ->
                 IntStream.range(start, end)
                         .parallel()
-                        .mapToObj(f1 -> processFirstFlight(originAirport, destinationAirport, f1))
+                        .mapToObj(f1 -> processFirstFlight(originAirport, destinationAirport, f1, shared))
                         .collect(this.collector))
                 .join();
         // endregion
@@ -90,12 +92,17 @@ public final class StreamSolver implements QuerySolver, AutoCloseable {
     /**
      * Fully processes one first flight {@code f1}: enumerates its direct, two-leg and three-leg routes with
      * {@link RouteSearch#search} over the single-row range {@code [f1, f1+1)}. Produces a bounded local top-10 and
-     * a count without materialising all routes.
+     * a count without materialising all routes. The shared worst price lets any unit prune against the tightest
+     * global bound found so far.
      */
-    private QuerySolver.QueryResult processFirstFlight(int originAirport, int destinationAirport, int f1) {
+    private QuerySolver.QueryResult processFirstFlight(int originAirport, int destinationAirport, int f1,
+                                                       AtomicInteger shared) {
         LocalTopK topK = new LocalTopK();
         long count = RouteSearch.search(this.index, topK,
-                originAirport, destinationAirport, f1, f1 + 1);
+                originAirport, destinationAirport, f1, f1 + 1, shared);
+        if (shared.get() > topK.worstPrice()) {
+            shared.set(topK.worstPrice());
+        }
         return new QuerySolver.QueryResult(count, topK.sorted());
     }
 

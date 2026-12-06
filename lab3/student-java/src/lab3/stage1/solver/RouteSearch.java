@@ -19,6 +19,17 @@ final class RouteSearch {
 
     /** Scans first legs {@code [f1Start, f1End)} of the already-resolved origin day range, writing into {@code sink}. */
     static long search(Index index, TopResult sink, int originAirport, int destinationAirport, int f1Start, int f1End) {
+        return search(index, sink, originAirport, destinationAirport, f1Start, f1End, null);
+    }
+
+    /**
+     * Like {@link #search(Index, TopResult, int, int, int, int)} but with an optional externally-provided pruning
+     * bound {@code shared} shared across all workers of one query. When non-null it is used (together with the
+     * sink's own bound) as the worst price for pruning third legs, so a cheap route found by any worker lets every
+     * worker prune harder. The bound never shrinks below the true global worst, so no top-K candidate is dropped.
+     */
+    static long search(Index index, TopResult sink, int originAirport, int destinationAirport,
+                       int f1Start, int f1End, java.util.concurrent.atomic.AtomicInteger shared) {
         long count = 0L;
 
         long[] originKeys = index.directKeysOf(originAirport);
@@ -43,7 +54,7 @@ final class RouteSearch {
                     firstTo, firstArr + MIN_TRANSFER_MINUTES, firstArr + MAX_TRANSFER_MINUTES);
             count += searchSecondRange(
                     index, sink, originAirport, destinationAirport, firstDep, firstPrice, firstId,
-                    firstTo, Index.rangeFrom(secondRange), Index.rangeTo(secondRange));
+                    firstTo, Index.rangeFrom(secondRange), Index.rangeTo(secondRange), shared);
         }
 
         return count;
@@ -67,6 +78,12 @@ final class RouteSearch {
      */
     static long searchSingleFirst(Index index, TopResult sink, int originAirport, int destinationAirport,
                                   int f1, int f2Start, int f2End) {
+        return searchSingleFirst(index, sink, originAirport, destinationAirport, f1, f2Start, f2End, null);
+    }
+
+    /** Like {@link #searchSingleFirst(Index, TopResult, int, int, int, int, int)} with a shared external prune bound. */
+    static long searchSingleFirst(Index index, TopResult sink, int originAirport, int destinationAirport,
+                                  int f1, int f2Start, int f2End, java.util.concurrent.atomic.AtomicInteger shared) {
         int firstTo = index.directToOf(originAirport)[f1];
         int firstDep = (int) ((index.directKeysOf(originAirport)[f1] >>> 25) & 0xFFFFFFL);
         int firstArr = index.directArrOf(originAirport)[f1];
@@ -82,15 +99,27 @@ final class RouteSearch {
         }
 
         return searchSecondRange(index, sink, originAirport, destinationAirport, firstDep, firstPrice, firstId,
-                firstTo, f2Start, f2End);
+                firstTo, f2Start, f2End, shared);
     }
 
     /** Scans second legs {@code [f2Start, f2End)} out of {@code secondAirport} and any completing third legs. */
     private static long searchSecondRange(
             Index index, TopResult sink, int fromAirport, int destinationAirport,
             int firstDep, int firstPrice, int firstId, int secondAirport, int f2Start, int f2End) {
+        return searchSecondRange(index, sink, fromAirport, destinationAirport, firstDep, firstPrice, firstId,
+                secondAirport, f2Start, f2End, null);
+    }
+
+    /** Second-leg scan with an optional shared external prune bound. */
+    private static long searchSecondRange(
+            Index index, TopResult sink, int fromAirport, int destinationAirport,
+            int firstDep, int firstPrice, int firstId, int secondAirport, int f2Start, int f2End,
+            java.util.concurrent.atomic.AtomicInteger shared) {
         long found = 0L;
         int worstPrice = sink.worstPrice();
+        if (shared != null && shared.get() < worstPrice) {
+            worstPrice = shared.get();
+        }
 
         long[] secondKeys = index.directKeysOf(secondAirport);
         int[] secondArr = index.directArrOf(secondAirport);
