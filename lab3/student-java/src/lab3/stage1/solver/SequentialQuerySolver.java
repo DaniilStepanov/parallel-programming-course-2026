@@ -18,6 +18,7 @@ public final class SequentialQuerySolver implements QuerySolver {
 
     private final Schedule schedule;
     private final Index index;
+    private volatile long lastTotalWork;
 
     public SequentialQuerySolver(Schedule schedule, Index index) {
         this.schedule = schedule;
@@ -28,9 +29,8 @@ public final class SequentialQuerySolver implements QuerySolver {
     public QuerySolver.QueryResult solve(Query query) {
         int originAirport = query.fromId() >= 0 ? query.fromId() : this.schedule.airportId(query.from());
         int destinationAirport = query.toId() >= 0 ? query.toId() : this.schedule.airportId(query.to());
-        if (originAirport < 0 || destinationAirport < 0) {
-            throw new IllegalArgumentException("unknown airport in query " + query);
-        }
+        assert originAirport >= 0 : "unknown origin airport in query " + query;
+        assert destinationAirport >= 0 : "unknown destination airport in query " + query;
 
         int firstAllowedDeparture = query.day() * RouteSearch.MINUTES_PER_DAY;
         int lastAllowedDeparture = firstAllowedDeparture + RouteSearch.MINUTES_PER_DAY - 1;
@@ -41,7 +41,18 @@ public final class SequentialQuerySolver implements QuerySolver {
                 this.index, topK, originAirport, destinationAirport,
                 Index.rangeFrom(originRange), Index.rangeTo(originRange));
 
+        this.lastTotalWork = count;
         return new QuerySolver.QueryResult(count, topK.sorted());
+    }
+
+    @Override
+    public long[] lastThreadWork() {
+        return new long[]{this.lastTotalWork};
+    }
+
+    @Override
+    public long lastTotalWork() {
+        return this.lastTotalWork;
     }
 
     /** Fixed-size holder for the ten cheapest routes; exposes the current worst price for pruning. */

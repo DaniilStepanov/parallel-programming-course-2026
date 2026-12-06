@@ -17,10 +17,17 @@ import java.util.concurrent.RecursiveTask;
  * one at a time; within a single request the first-leg range (every flight out of FROM on the query day) is split
  * recursively and distributed across worker threads using work stealing.
  *
- * <p>Dividing the first-leg range is valid because routes rooted at different first flights do not interact:
- * each slice contributes an independent count and an independent top-K, and the global top-10 is the best ten of
- * the union of slice top-10s (see {@link #merge}). The search per slice is {@link RouteSearch}, identical to the
- * sequential solver, so results are identical regardless of thread count or threshold.
+ * <p>The split is <em>hub-aware</em>. A first flight that lands in a hub (a large airport) has an enormous
+ * second-leg window, so a naive even split by flight count leaves that single first leg to one worker while every
+ * other worker idles on tiny ranges. Instead {@link RangeTask} splits by <em>estimated work</em>: each first leg
+ * is weighted by the size of its second-leg window (1 for a flight that lands directly on the destination), prefix
+ * sums give the balance point, and a single heavy first leg is further descended into partial second-leg slices so
+ * its work is spread across workers. See {@link WorkModel}.
+ *
+ * <p>Dividing the space is valid because routes rooted at different unit-slices do not interact: each slice
+ * contributes an independent count and an independent top-K, and the global top-10 is the best ten of the union
+ * of slice top-10s (see {@link #merge}). Each slice runs {@link RouteSearch}, identical to the sequential solver,
+ * so results are identical regardless of thread count or threshold.
  */
 public final class ForkJoinSolver implements QuerySolver {
     private static final int CAPACITY = 10;
@@ -29,14 +36,13 @@ public final class ForkJoinSolver implements QuerySolver {
     private final Index index;
     private final int threshold;
     private final ForkJoinPool pool;
+    private final int workerLanes;
+    private volatile long[] lastThreadWork;
+    private volatile long lastTotalWork;
 
     public ForkJoinSolver(Schedule schedule, Index index, int threads, int threshold) {
-        if (threads < 1) {
-            throw new IllegalArgumentException("threads must be >= 1, got " + threads);
-        }
-        if (threshold < 1) {
-            throw new IllegalArgumentException("threshold must be >= 1, got " + threshold);
-        }
+        assert threads >= 1 : "threads must be >= 1, got " + threads;
+        assert threshold >= 1 : "threshold must be >= 1, got " + threshold;
         this.schedule = schedule;
         this.index = index;
         this.threshold = threshold;
@@ -50,64 +56,219 @@ public final class ForkJoinSolver implements QuerySolver {
                 },
                 null,
                 false);
+        this.workerLanes = threads + 1; // per pool worker plus a lane for any non-worker caller
     }
 
     @Override
     public QuerySolver.QueryResult solve(Query query) {
         int originAirport = query.fromId() >= 0 ? query.fromId() : this.schedule.airportId(query.from());
         int destinationAirport = query.toId() >= 0 ? query.toId() : this.schedule.airportId(query.to());
-        if (originAirport < 0 || destinationAirport < 0) {
-            throw new IllegalArgumentException("unknown airport in query " + query);
-        }
+        assert originAirport >= 0 : "unknown origin airport in query " + query;
+        assert destinationAirport >= 0 : "unknown destination airport in query " + query;
 
         int firstAllowedDeparture = query.day() * RouteSearch.MINUTES_PER_DAY;
         int lastAllowedDeparture = firstAllowedDeparture + RouteSearch.MINUTES_PER_DAY - 1;
         long originRange = this.index.directRange(originAirport, firstAllowedDeparture, lastAllowedDeparture);
+        int start = Index.rangeFrom(originRange);
+        int end = Index.rangeTo(originRange);
 
-        RangeTask task = new RangeTask(
-                this.index, originAirport, destinationAirport,
-                Index.rangeFrom(originRange), Index.rangeTo(originRange), this.threshold);
-        return this.pool.invoke(task);
+        long[] work = new long[this.workerLanes];
+        WorkModel model = WorkModel.of(this.index, originAirport, destinationAirport, start, end);
+        RangeTask task = RangeTask.rows(
+                this.index, originAirport, destinationAirport, start, end, model, work, this.threshold);
+        QuerySolver.QueryResult result = this.pool.invoke(task);
+        this.lastThreadWork = work;
+        long total = 0L;
+        for (long w : work) {
+            total += w;
+        }
+        this.lastTotalWork = total;
+        return result;
     }
 
-    /** Leaves process a contiguous slice of first legs; internal nodes split and merge. */
+    @Override
+    public long[] lastThreadWork() {
+        long[] copy = this.lastThreadWork;
+        return copy == null ? new long[0] : copy;
+    }
+
+    @Override
+    public long lastTotalWork() {
+        return this.lastTotalWork;
+    }
+
+    /**
+     * Estimated work model over the first-leg range: each first leg is weighted by the size of its second-leg
+     * window (the hub proxy) or by 1 when it lands directly on the destination, and prefix sums allow any
+     * contiguous range of rows to be split into roughly equal-work halves in O(log n).
+     */
+    private static final class WorkModel {
+        final int start;
+        final long[] prefix;
+
+        private WorkModel(int start, long[] prefix) {
+            this.start = start;
+            this.prefix = prefix;
+        }
+
+        static WorkModel of(Index index, int originAirport, int destinationAirport, int start, int end) {
+            int[] originTo = index.directToOf(originAirport);
+            long[] prefix = new long[end - start + 1];
+            for (int f1 = start; f1 < end; f1++) {
+                long work = rowWork(index, originAirport, originTo, destinationAirport, f1);
+                prefix[f1 - start + 1] = prefix[f1 - start] + work;
+            }
+            return new WorkModel(start, prefix);
+        }
+
+        long rows(int r1, int r2) {
+            return this.prefix[r2] - this.prefix[r1];
+        }
+    }
+
+    private static long rowWork(Index index, int originAirport, int[] originTo, int destinationAirport, int f1) {
+        if (originTo[f1] == destinationAirport) {
+            return 1L;
+        }
+        long range = RouteSearch.secondLegRange(index, originAirport, f1);
+        return (long) (Index.rangeTo(range) - Index.rangeFrom(range));
+    }
+
+    /**
+     * A piece of the search space, either a contiguous range of first-leg rows {@code [f1Start, f1End)} scanned
+     * fully, or (when {@code partial}) a sub-range {@code [f2Start, f2End)} of the second legs of the single row
+     * {@code f1Start}. Internal nodes split a row range by work, or descend a single huge row into partial second
+     * legs, and merge the two children.
+     */
     private static final class RangeTask extends RecursiveTask<QuerySolver.QueryResult> {
         private final Index index;
         private final int originAirport;
         private final int destinationAirport;
-        private final int start;
-        private final int end;
+        private final WorkModel model;
+        private final int f1Start;
+        private final int f1End;
+        private final boolean partial;
+        private final int f2Start;
+        private final int f2End;
         private final int threshold;
+        private final long[] work;
 
-        RangeTask(Index index, int originAirport, int destinationAirport, int start, int end, int threshold) {
+        private RangeTask(Index index, int originAirport, int destinationAirport, WorkModel model,
+                          int f1Start, int f1End, boolean partial, int f2Start, int f2End, int threshold,
+                          long[] work) {
             this.index = index;
             this.originAirport = originAirport;
             this.destinationAirport = destinationAirport;
-            this.start = start;
-            this.end = end;
+            this.model = model;
+            this.f1Start = f1Start;
+            this.f1End = f1End;
+            this.partial = partial;
+            this.f2Start = f2Start;
+            this.f2End = f2End;
             this.threshold = threshold;
+            this.work = work;
+        }
+
+        static RangeTask rows(Index index, int originAirport, int destinationAirport,
+                              int f1Start, int f1End, WorkModel model, long[] work, int threshold) {
+            return new RangeTask(index, originAirport, destinationAirport, model,
+                    f1Start, f1End, false, 0, 0, threshold, work);
+        }
+
+        static RangeTask partial(Index index, int originAirport, int destinationAirport, WorkModel model,
+                                 int f1, int f2Start, int f2End, long[] work, int threshold) {
+            return new RangeTask(index, originAirport, destinationAirport, model,
+                    f1, f1 + 1, true, f2Start, f2End, threshold, work);
+        }
+
+        private int workerIndex() {
+            Thread t = Thread.currentThread();
+            if (t instanceof java.util.concurrent.ForkJoinWorkerThread worker) {
+                int idx = worker.getPoolIndex();
+                return (idx >= 0 && idx < this.work.length) ? idx : this.work.length - 1;
+            }
+            return this.work.length - 1;
+        }
+
+        private void account(long routes) {
+            if (routes != 0L) {
+                this.work[this.workerIndex()] += routes;
+            }
         }
 
         @Override
         protected QuerySolver.QueryResult compute() {
-            int size = this.end - this.start;
-            if (size <= this.threshold) {
-                LocalTopK topK = new LocalTopK();
-                long count = RouteSearch.search(this.index, topK, this.originAirport, this.destinationAirport,
-                        this.start, this.end);
-                return new QuerySolver.QueryResult(count, topK.sorted());
+            if (this.partial) {
+                return computePartial();
             }
 
-            int mid = this.start + (size >>> 1);
-            RangeTask left = new RangeTask(this.index, this.originAirport, this.destinationAirport,
-                    this.start, mid, this.threshold);
-            RangeTask right = new RangeTask(this.index, this.originAirport, this.destinationAirport,
-                    mid, this.end, this.threshold);
+            int a = this.f1Start - this.model.start;
+            int b = this.f1End - this.model.start;
+            long work = this.model.rows(a, b);
+            if (work <= this.threshold) {
+                return leafRows();
+            }
+            if (this.f1End - this.f1Start == 1) {
+                long range = RouteSearch.secondLegRange(this.index, this.originAirport, this.f1Start);
+                RangeTask node = RangeTask.partial(this.index, this.originAirport, this.destinationAirport,
+                        this.model, this.f1Start, Index.rangeFrom(range), Index.rangeTo(range),
+                        this.work, this.threshold);
+                return node.compute();
+            }
+
+            long leftTarget = this.model.prefix[a] + (work >>> 1) + 1;
+            int lo = a + 1;
+            int hi = b - 1;
+            while (lo < hi) {
+                int mid = (lo + hi) >>> 1;
+                if (this.model.prefix[mid] < leftTarget) {
+                    lo = mid + 1;
+                } else {
+                    hi = mid;
+                }
+            }
+            int m = lo <= a ? a + 1 : Math.min(lo, b - 1);
+            int mid = this.model.start + m;
+
+            RangeTask left = RangeTask.rows(this.index, this.originAirport, this.destinationAirport,
+                    this.f1Start, mid, this.model, this.work, this.threshold);
+            RangeTask right = RangeTask.rows(this.index, this.originAirport, this.destinationAirport,
+                    mid, this.f1End, this.model, this.work, this.threshold);
 
             left.fork();
             QuerySolver.QueryResult rightResult = right.compute();
             QuerySolver.QueryResult leftResult = left.join();
             return merge(leftResult, rightResult);
+        }
+
+        private QuerySolver.QueryResult computePartial() {
+            int span = this.f2End - this.f2Start;
+            if (span <= this.threshold) {
+                LocalTopK topK = new LocalTopK();
+                long count = RouteSearch.searchSingleFirst(this.index, topK,
+                        this.originAirport, this.destinationAirport, this.f1Start, this.f2Start, this.f2End);
+                this.account(count);
+                return new QuerySolver.QueryResult(count, topK.sorted());
+            }
+
+            int mid = this.f2Start + (span >>> 1);
+            RangeTask left = RangeTask.partial(this.index, this.originAirport, this.destinationAirport,
+                    this.model, this.f1Start, this.f2Start, mid, this.work, this.threshold);
+            RangeTask right = RangeTask.partial(this.index, this.originAirport, this.destinationAirport,
+                    this.model, this.f1Start, mid, this.f2End, this.work, this.threshold);
+
+            left.fork();
+            QuerySolver.QueryResult rightResult = right.compute();
+            QuerySolver.QueryResult leftResult = left.join();
+            return merge(leftResult, rightResult);
+        }
+
+        private QuerySolver.QueryResult leafRows() {
+            LocalTopK topK = new LocalTopK();
+            long count = RouteSearch.search(this.index, topK,
+                    this.originAirport, this.destinationAirport, this.f1Start, this.f1End);
+            this.account(count);
+            return new QuerySolver.QueryResult(count, topK.sorted());
         }
     }
 

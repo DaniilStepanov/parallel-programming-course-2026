@@ -17,9 +17,6 @@ final class RouteSearch {
     static final int MIN_TRANSFER_MINUTES = 60;
     static final int MAX_TRANSFER_MINUTES = 360;
 
-    private RouteSearch() {
-    }
-
     /** Scans first legs {@code [f1Start, f1End)} of the already-resolved origin day range, writing into {@code sink}. */
     static long search(Index index, TopResult sink, int originAirport, int destinationAirport, int f1Start, int f1End) {
         long count = 0L;
@@ -50,6 +47,42 @@ final class RouteSearch {
         }
 
         return count;
+    }
+
+    /**
+     * Second-leg index range for a single first flight {@code f1}: all flights out of its destination within the
+     * transfer window. Recomputed independently of any slice so slices of one heavy first flight stay contiguous.
+     */
+    static long secondLegRange(Index index, int originAirport, int f1) {
+        int firstTo = index.directToOf(originAirport)[f1];
+        int firstArr = index.directArrOf(originAirport)[f1];
+        return index.directRange(firstTo, firstArr + MIN_TRANSFER_MINUTES, firstArr + MAX_TRANSFER_MINUTES);
+    }
+
+    /**
+     * Scans only the second-leg sub-range {@code [f2Start, f2End)} of a single first flight {@code f1}. If
+     * {@code f1} lands directly on the destination, the one-flight route is emitted for exactly the sub-range
+     * that starts at the row (used as the "first" of the slices), so splitting a heavy first flight across
+     * threads neither duplicates nor loses that route.
+     */
+    static long searchSingleFirst(Index index, TopResult sink, int originAirport, int destinationAirport,
+                                  int f1, int f2Start, int f2End) {
+        int firstTo = index.directToOf(originAirport)[f1];
+        int firstDep = (int) ((index.directKeysOf(originAirport)[f1] >>> 25) & 0xFFFFFFL);
+        int firstArr = index.directArrOf(originAirport)[f1];
+        int firstPrice = index.directPriceOf(originAirport)[f1];
+        int firstId = Index.unpackId(index.directKeysOf(originAirport)[f1]);
+
+        if (firstTo == destinationAirport) {
+            if (f2Start == Index.rangeFrom(secondLegRange(index, originAirport, f1))) {
+                sink.offer(firstId, -1, -1, firstPrice, firstArr - firstDep);
+                return 1L;
+            }
+            return 0L;
+        }
+
+        return searchSecondRange(index, sink, originAirport, destinationAirport, firstDep, firstPrice, firstId,
+                firstTo, f2Start, f2End);
     }
 
     /** Scans second legs {@code [f2Start, f2End)} out of {@code secondAirport} and any completing third legs. */

@@ -37,14 +37,11 @@ public final class Query {
 
     public static Query parseLine(String line) {
         line = line.trim();
-        if (line.isEmpty()) {
-            throw new IllegalArgumentException("empty route line");
-        }
+        assert !line.isEmpty() : "empty route line";
 
         Matcher matcher = LINE_PATTERN.matcher(line);
-        if (!matcher.matches()) {
-            throw new IllegalArgumentException("invalid format for query: " + line);
-        }
+        boolean matched = matcher.matches();
+        assert matched : "invalid format for query: " + line;
 
         String from = matcher.group(1);
         String to = matcher.group(2);
