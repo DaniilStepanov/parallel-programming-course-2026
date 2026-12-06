@@ -4,12 +4,15 @@
 Runs the Java solver (lab3.stage1.Main) a number of times with varying --threads and --threshold, collects the
 CSV rows that Main emits in measurement mode (--warmup/--runs) and produces the graphs:
 
-  1. speedup vs thread count for each requested query (one PNG per query);
-  2. query time vs split threshold (log-x) per requested heavy query at a fixed thread count;
-  3. per-thread work bars for the simplest (sequential) and the fastest measured configuration.
+  1. speedup vs thread count for each requested query (one PNG per query), one curve per parallel solver
+     (--solvers, e.g. forkjoin and stream) against the sequential baseline;
+  2. query time vs split threshold (log-x) per requested heavy query at a fixed thread count. Threshold is a
+     forkjoin concept only (the StreamSolver has no threshold / granularity knob), so this sweep runs forkjoin;
+  3. per-thread work bars for the fastest measured forkjoin configuration. Only forkjoin reports per-worker
+     work; the StreamSolver reports a single lane (it does not distribute slices across workers), so the work
+     chart is forkjoin-only.
 
-Nothing here is hard-coded to the data; the only special-case is that the heavy queries and the light query are
-passed on the command line. The logical CPU count P is read from the OS (nproc/os.cpu_count()).
+Nothing here is hard-coded to the data. The logical CPU count P is read from the OS (nproc/os.cpu_count()).
 """
 import argparse
 import csv
@@ -124,30 +127,39 @@ def plain_int_formatter(value, pos=None):
     return "%g" % f
 
 
-def plot_speedup(outdir, p, baseline, by_thread, queries_to_plot):
+def plot_speedup(outdir, p, baseline, by_solver, queries_to_plot, solvers):
     for qid in queries_to_plot:
         qn = int(qid[1:])
         base_rows = [r for r in baseline if r["query"] == qn]
         if not base_rows:
             continue
         base = median_ms(base_rows)
-        xs, ys = [], []
-        for threads in sorted(by_thread):
-            rows = by_thread[threads].get(qn, [])
-            if not rows:
-                continue
-            xs.append(threads)
-            ys.append(base / median_ms(rows))
 
         fig, ax = plt.subplots(figsize=(7, 5))
-        xmax = max(xs + [1]) * 1.15
+        all_xs = []
+        for solver in solvers:
+            data = by_solver.get(solver)
+            if not data:
+                continue
+            xs, ys = [], []
+            for threads in sorted(data):
+                rows = data[threads].get(qn, [])
+                if not rows:
+                    continue
+                xs.append(threads)
+                ys.append(base / median_ms(rows))
+            ax.plot(xs, ys, "o-", label=solver)
+            all_xs += xs
+        if not all_xs:
+            plt.close(fig)
+            continue
+        xmax = max(all_xs + [1]) * 1.15
         ideal = [i for i in range(1, int(xmax) + 1)]
         ax.plot(ideal, ideal, "k--", label="ideal (y=x)")
-        ax.plot(xs, ys, "o-", label="forkjoin")
         ax.set_xscale("log", base=2)
         ax.set_yscale("log", base=2)
-        ax.set_xticks(xs)
-        ax.set_xticklabels([plain_int_formatter(x) for x in xs])
+        ax.set_xticks(sorted(set(all_xs)))
+        ax.set_xticklabels([plain_int_formatter(x) for x in sorted(set(all_xs))])
         ax.get_yaxis().set_major_formatter(plt.FuncFormatter(plain_int_formatter))
         ax.set_xlabel("threads")
         ax.set_ylabel("speedup vs sequential")
@@ -245,6 +257,8 @@ def main():
                     help="comma-separated thresholds for the time-vs-threshold sweep")
     ap.add_argument("--plot-queries", default="Q1,Q2,Q6",
                     help="comma-separated query ids (Qn) to plot")
+    ap.add_argument("--solvers", default="forkjoin,stream",
+                    help="comma-separated parallel solvers compared on the speedup charts (threshold/work stay forkjoin)")
     ap.add_argument("--outdir", default="bench_out", help="directory for the generated PNGs")
     args = ap.parse_args()
 
@@ -253,22 +267,28 @@ def main():
     threads = thread_list(p)
     thresholds = [int(t) for t in args.thresholds.split(",") if t.strip()]
     queries_to_plot = [q.strip() for q in args.plot_queries.split(",") if q.strip()]
+    solvers = [s.strip() for s in args.solvers.split(",") if s.strip()]
+    if not solvers:
+        solvers = ["forkjoin"]
 
-    print("logical CPUs P=%d; threads=%s; thresholds=%s" % (p, threads, thresholds))
+    print("logical CPUs P=%d; threads=%s; thresholds=%s; solvers=%s" % (p, threads, thresholds, solvers))
 
     # Sequential baseline (also supplies the per-thread work of the simplest version).
     baseline = run_java(args, "sequential", 1, 4096, args.runs)
 
-    # Speedup sweep: forkjoin across the thread list at a fixed threshold.
-    by_thread = {}
-    for t in threads:
-        rows = run_java(args, "forkjoin", t, args.threshold, args.runs)
-        per = {}
-        for r in rows:
-            per.setdefault(r["query"], []).append(r)
-        by_thread[t] = per
+    # Speedup sweep: each requested parallel solver across the thread list at a fixed threshold
+    # (StreamSolver ignores --threshold, so the fixed value only matters for forkjoin).
+    by_solver = {}
+    for solver in solvers:
+        by_solver[solver] = {}
+        for t in threads:
+            rows = run_java(args, solver, t, args.threshold, args.runs)
+            per = {}
+            for r in rows:
+                per.setdefault(r["query"], []).append(r)
+            by_solver[solver][t] = per
 
-    # Threshold sweep at a fixed thread count (P).
+    # Threshold sweep at a fixed thread count (P) — forkjoin only (stream has no granularity knob).
     sweep_threads = max(1, args.threads_for_sweep) if args.threads_for_sweep > 0 else p
     by_threshold = {}
     for threshold in thresholds:
@@ -284,7 +304,8 @@ def main():
         qn = int(qid[1:])
         candidate = None
         best_ms = None
-        for t, per in by_thread.items():
+        fj_thread = by_solver.get("forkjoin", {})
+        for t, per in fj_thread.items():
             if qn in per:
                 m = median_ms(per[qn])
                 if best_ms is None or m < best_ms:
@@ -304,7 +325,7 @@ def main():
                 t = sweep_threads
             best[qid] = {"best": {"threads": t, "threshold": threshold}, "rows": rows}
 
-    plot_speedup(args.outdir, p, baseline, by_thread, queries_to_plot)
+    plot_speedup(args.outdir, p, baseline, by_solver, queries_to_plot, solvers)
     plot_threshold(args.outdir, p, sweep_threads, by_threshold, queries_to_plot)
 
     plot_work(args.outdir, p, best)

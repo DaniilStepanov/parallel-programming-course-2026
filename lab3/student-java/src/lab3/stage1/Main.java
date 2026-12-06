@@ -4,6 +4,7 @@ import lab3.Schedule;
 import lab3.stage1.solver.ForkJoinSolver;
 import lab3.stage1.solver.QuerySolver;
 import lab3.stage1.solver.SequentialQuerySolver;
+import lab3.stage1.solver.StreamSolver;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -43,6 +44,13 @@ public final class Main {
             runMeasurements(args, solver, queries);
         } else {
             runSingle(args, solver, queries);
+        }
+
+        if (solver instanceof AutoCloseable closeable) {
+            try {
+                closeable.close();
+            } catch (Exception ignored) {
+            }
         }
     }
 
@@ -115,8 +123,10 @@ public final class Main {
         return switch (args.solver) {
             case "sequential", "seq" -> new SequentialQuerySolver(schedule, index);
             case "forkjoin", "fj" -> new ForkJoinSolver(schedule, index, args.threads, args.threshold);
+            case "stream" -> new StreamSolver(schedule, index, args.threads);
             default -> {
-                assert false : "unknown solver " + args.solver + " (expected: sequential|seq|forkjoin|fj)";
+                assert false : "unknown solver " + args.solver
+                        + " (expected: sequential|seq|forkjoin|fj|stream)";
                 throw new AssertionError("unknown solver " + args.solver);
             }
         };
