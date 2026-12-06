@@ -181,7 +181,7 @@ def main():
                     help="--opt pool value for each impl on the p99/answered charts (None = impl default)")
     ap.add_argument("--blocking-pools", default="100,200",
                     help="comma-separated pool sizes for the pool-comparison chart")
-    ap.add_argument("--outdir", default="bench_out", help="directory for the generated PNGs")
+    ap.add_argument("--outdir", default="bench_out/stage2", help="directory for the generated PNGs")
     args = ap.parse_args()
 
     args.impls = [i.strip() for i in args.impls.split(",") if i.strip()]

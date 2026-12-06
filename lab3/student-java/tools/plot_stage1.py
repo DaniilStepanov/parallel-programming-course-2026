@@ -259,7 +259,7 @@ def main():
                     help="comma-separated query ids (Qn) to plot")
     ap.add_argument("--solvers", default="forkjoin,stream",
                     help="comma-separated parallel solvers compared on the speedup charts (threshold/work stay forkjoin)")
-    ap.add_argument("--outdir", default="bench_out", help="directory for the generated PNGs")
+    ap.add_argument("--outdir", default="bench_out/stage1", help="directory for the generated PNGs")
     args = ap.parse_args()
 
     p = max(1, args.threads_for_sweep if args.threads_for_sweep > 0 else logical_cpus())
