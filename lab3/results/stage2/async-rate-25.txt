@@ -1,0 +1,3 @@
+impl async, 5000 search templates, deadline 300 ms, 20 s + 5 s warm-up per rate, options {}
+   rate       n    p50ms    p99ms    maxms  late% partial% answered%  wrong  orphans  LIMIT  req/srch  threads   rssMB
+     25     500    231.5    290.5    293.5   0.00    20.60     99.24      0        0      0      37.3        0       0   HOLDS

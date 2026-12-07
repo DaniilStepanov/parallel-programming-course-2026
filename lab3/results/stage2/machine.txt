@@ -1,0 +1,13 @@
+CPU: Apple M3 Pro, 12 cores (6 Performance + 6 Efficiency)
+RAM: 36 GiB
+OS: macOS 15.7.3, arm64
+Compiler: Homebrew clang 23.1.7
+Flags: -O2 -std=c++20 -Wall -Wextra -pthread
+Boost: 1.92.0
+Mock: C++, same machine, 6 io_context threads
+Client connections: 8
+Deadline: 300 ms, cancellation margin: 10 ms
+Warmup: 5 s; measured interval: 20 s
+Blocking pools: 128, 256
+Async event loop: 1 thread
+Mock delays: random, fixed seed not exposed

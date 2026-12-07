@@ -1,3 +1,9 @@
 data/schedule.bin
 student-java/out/
 student-cpp/out/
+local/
+build/
+
+venv/
+
+.cache/

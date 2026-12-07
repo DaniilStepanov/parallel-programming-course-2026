@@ -1,0 +1,10 @@
+CPU: Apple M3 Pro
+Logical CPUs: 12
+Physical cores: 12 (6 Performance + 6 Efficiency)
+RAM: 36 GiB
+OS: macOS 15.7.3 (24G419), arm64
+Compiler: Apple clang 16.0.0 (clang-1600.0.26.6)
+Flags: -O2 -std=c++20 -Wall -Wextra -pthread
+Thread affinity: not set
+Schedule seed: 2026
+Schedule SHA-256: c0523277c3f260f3482c2947cd3e08f882904186cc79d3a20e6194a5d2e0da7d
