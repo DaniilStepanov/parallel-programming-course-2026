@@ -7,5 +7,5 @@ private class BenchmarkCli : CliktCommand(name = "benchmarks") {
 }
 
 fun main(args: Array<String>) = BenchmarkCli()
-    .subcommands(RunBenchmarkCommand(), RedrawBenchmarkCommand())
+    .subcommands(RunBenchmarkCommand(), ConsistencyCommand(), RedrawBenchmarkCommand())
     .main(args)

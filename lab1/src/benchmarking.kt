@@ -28,12 +28,20 @@ fun Random.generateMetrics(size: Int): IntArray = metricsDistribution().sample(s
 @OptIn(ExperimentalAtomicApi::class)
 data class ParallelRun<T>(
     private val beActive: AtomicBoolean,
-    private val runs: List<Deferred<T>>
+    private val runs: List<Deferred<T>>,
+    private val dispatchers: List<ExecutorCoroutineDispatcher>
 ) {
     fun stop() = beActive.store(false)
     suspend fun awaitAll(): List<T> {
         stop()
-        return runs.awaitAll()
+        return try {
+            runs.awaitAll()
+        } finally {
+            withContext(NonCancellable) {
+                runs.joinAll()
+                dispatchers.forEach { it.close() }
+            }
+        }
     }
 }
 
@@ -43,15 +51,24 @@ private fun <T> CoroutineScope.runParallel(
     action: suspend CoroutineScope.(threadId: Int, beActive: AtomicBoolean) -> T
 ): ParallelRun<T> {
     val beActive = AtomicBoolean(true)
+    val dispatchers = List(threads) { newSingleThreadContext("worker$it") }
     return ParallelRun(
         beActive = beActive,
         runs = (0..<threads).map {
-            async(newSingleThreadContext("worker$it")) {
-                action(it, beActive)
+            async(dispatchers[it]) {
+                try {
+                    action(it, beActive)
+                } catch (failure: Throwable) {
+                    beActive.store(false)
+                    throw failure
+                }
             }
-        }
+        },
+        dispatchers = dispatchers
     )
 }
+
+private data class BenchmarkRun(val operations: Long, val operationsPerMillisecond: Double)
 
 @OptIn(ExperimentalAtomicApi::class)
 private fun singleBenchmarkRun(
@@ -59,11 +76,15 @@ private fun singleBenchmarkRun(
     values: IntArray,
     threads: Int,
     time: Duration
-): Double = runBlocking {
+): BenchmarkRun = runBlocking {
+    require(values.isNotEmpty())
+    require(time.isPositive() && time.isFinite())
+    val ready = CountDownLatch(threads.toLong())
     val latch = CountDownLatch(1)
     val run = runParallel(threads) { thread, beActive ->
         var localCount = 0L
-        var i = thread * 1000
+        var i = (thread * 1000L % values.size).toInt()
+        ready.countDown()
         latch.await()
         while (beActive.load()) {
             collector.record(values[i])
@@ -73,12 +94,18 @@ private fun singleBenchmarkRun(
         }
         localCount
     }
-    val timeSeconds = measureTime {
-        latch.countDown()
-        delay(time)
+    ready.await()
+    val timeMilliseconds = try {
+        measureTime {
+            latch.countDown()
+            delay(time)
+            run.stop()
+        }.toDouble(DurationUnit.MILLISECONDS)
+    } finally {
         run.stop()
-    }.toDouble(DurationUnit.MILLISECONDS)
-    run.awaitAll().sum() / timeSeconds
+    }
+    val operations = run.awaitAll().sum()
+    BenchmarkRun(operations, operations / timeMilliseconds)
 }
 
 fun MetricsCollector.benchmark(
@@ -95,14 +122,23 @@ fun MetricsCollector.benchmark(
     onWarmupStart()
 
     val (warmupOps, duration) = measureTimedValue { singleBenchmarkRun(this, values, threads, time) }
+    var expectedCount = warmupOps.operations
     onWarmupEnd(duration)
     val ops = DoubleArray(repeats) {
         onIterationStart(it)
         val (res, iterDuration) = measureTimedValue { singleBenchmarkRun(this, values, threads, time) }
         onIterationEnd(it, iterDuration)
-        res
+        expectedCount += res.operations
+        res.operationsPerMillisecond
     }
-    return BenchmarkPoint(warmupOps = warmupOps, ops = ops)
+    val finalSnapshot = snapshot()
+    println("${INDENT}After join: snapshot.count=${finalSnapshot.count}, record calls=$expectedCount")
+    return BenchmarkPoint(
+        warmupOps = warmupOps.operationsPerMillisecond,
+        ops = ops,
+        finalExpectedCount = expectedCount,
+        finalActualCount = finalSnapshot.count
+    )
 }
 
 @OptIn(ExperimentalAtomicApi::class)
@@ -116,16 +152,28 @@ fun measureConsistency(
     require(iterations > 0)
     require(threads > 0)
     return runBlocking {
-        val metricsDistribution = Random(seed).metricsDistribution()
-        val runs = runParallel(threads) { _, beActive ->
+        val values = Random(seed).generateMetrics(1 shl 20)
+        val ready = CountDownLatch(threads.toLong())
+        val start = CountDownLatch(1)
+        val started = CountDownLatch(threads.toLong())
+        val runs = runParallel(threads) { thread, beActive ->
             var ops = 0L
+            var i = (thread * 1000L % values.size).toInt()
+            ready.countDown()
+            start.await()
             while (beActive.load()) {
-                collector.record(metricsDistribution.sample())
+                collector.record(values[i])
                 ops++
+                if (ops == 1L) started.countDown()
+                i++
+                if (i == values.size) i = 0
             }
             ops
         }
         val counts = try {
+            ready.await()
+            start.countDown()
+            started.await()
             (0..<iterations).countsMap {
                 val res = collector.snapshot().measureConsistency()
                 onNewMeasurement(it, res)
@@ -138,6 +186,21 @@ fun measureConsistency(
 
         ConsistencyTestResults(counts, finalCount, collector.snapshot().count)
     }
+}
+
+// A baseline is single-threaded; reading it concurrently would introduce a
+// data race that is outside Stage 0. Check it on the calling thread instead.
+fun measureSequentialConsistency(
+    collector: MetricsCollector,
+    iterations: Int,
+    seed: Long
+): ConsistencyTestResults {
+    val values = Random(seed).generateMetrics(iterations)
+    val counts = values.asIterable().countsMap { value ->
+        collector.record(value)
+        collector.snapshot().measureConsistency()
+    }
+    return ConsistencyTestResults(counts, iterations.toLong(), collector.snapshot().count)
 }
 
 private inline fun <T, reified R : Enum<R>> Iterable<T>.countsMap(transform: (T) -> R): Map<R, Int> {

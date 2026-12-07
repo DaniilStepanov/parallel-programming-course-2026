@@ -18,7 +18,8 @@ data class ConsistencyTestResults(
         return listOf(
             "consistent: ${mapValues[CONSISTENT] ?: 0}%",
             "> count: ${mapValues[ConsistencyType.COUNT_IS_LESS] ?: 0}%",
-            "< count: ${mapValues[ConsistencyType.COUNT_IS_GREATER] ?: 0}%"
+            "< count: ${mapValues[ConsistencyType.COUNT_IS_GREATER] ?: 0}%",
+            "final count: $finalActualCount, record calls: $finalExpectedCount, delta: ${finalActualCount - finalExpectedCount}"
         ).joinToString(
             separator = "\n",
             prefix = "$perLinePrefix${ConsistencyTestResults::class.simpleName}:\n"

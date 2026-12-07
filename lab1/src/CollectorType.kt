@@ -11,7 +11,8 @@ enum class CollectorType {
     NAIVELY_SYNCHRONIZED_EMPTY_BODY,
     LOCK_SHARDING,
     THREAD_LOCAL,
-    DOUBLE_BUFFER;
+    DOUBLE_BUFFER,
+    DOUBLE_BUFFER_NO_RECHECK;
     fun createMetricsCollector(): MetricsCollector = when (this) {
         NOT_CONCURRENT -> BaseMetricsCollector()
         NAIVELY_SYNCHRONIZED -> BaseMetricsCollector().synchronify()
@@ -19,5 +20,6 @@ enum class CollectorType {
         LOCK_SHARDING -> ShardMetricsCollector()
         THREAD_LOCAL -> ThreadLocalMetricsCollector()
         DOUBLE_BUFFER -> DoubleBufferMetricsCollector()
+        DOUBLE_BUFFER_NO_RECHECK -> DoubleBufferMetricsCollector(recheckActive = false)
     }
 }

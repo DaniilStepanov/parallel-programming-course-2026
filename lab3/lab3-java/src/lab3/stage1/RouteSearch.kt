@@ -1,12 +1,8 @@
 package lab3.stage1
 
 import lab3.Schedule
-import java.util.PriorityQueue
-import java.util.concurrent.Callable
-import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
-import java.util.concurrent.ForkJoinPool
+import java.util.*
+import java.util.concurrent.*
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.stream.IntStream
 
@@ -23,7 +19,8 @@ internal data class SearchResult(val count: RouteCount, val topRoutes: List<Rout
 
 internal enum class SearchMode { SEQUENTIAL, STREAM, POOL, POOL_SPLIT }
 
-internal class SearchExecution(val mode: SearchMode, val threads: Int, val chunkSize: Int, val connectionChunk: Int) : AutoCloseable {
+internal class SearchExecution(val mode: SearchMode, val threads: Int, val chunkSize: Int, val connectionChunk: Int) :
+    AutoCloseable {
     val executor: ExecutorService? = when (mode) {
         SearchMode.SEQUENTIAL -> null
         SearchMode.STREAM -> ForkJoinPool(threads)
@@ -116,7 +113,14 @@ internal fun search(query: Query, execution: SearchExecution, work: WorkerTiming
         SearchMode.STREAM -> requireNotNull(execution.executor).submit(Callable {
             IntStream.rangeClosed(firstIndices.first, firstIndices.last).parallel().collect(
                 ::RouteAccumulator,
-                { accumulator, index -> work.measure { accumulator.collectRoutesFromFirstFlight(query, firstFlights[index]) } },
+                { accumulator, index ->
+                    work.measure {
+                        accumulator.collectRoutesFromFirstFlight(
+                            query,
+                            firstFlights[index]
+                        )
+                    }
+                },
                 RouteAccumulator::mergeFrom,
             )
         }).get()
@@ -135,8 +139,8 @@ internal fun search(query: Query, execution: SearchExecution, work: WorkerTiming
         SearchMode.POOL_SPLIT -> {
             val tasks = splitConnectionTasks(query, firstFlights, firstIndices, execution.connectionChunk)
             execution.collectTasks(tasks.size) { accumulator, taskIndex ->
-                val task = tasks[taskIndex]
-                work.measure { accumulator.collectRoutesFromFirstFlight(query, task.firstFlight, task.positions) }
+                (val firstFlight, val positions) = tasks[taskIndex]
+                work.measure { accumulator.collectRoutesFromFirstFlight(query, firstFlight, positions) }
             }
         }
     }.toResult()
@@ -264,7 +268,10 @@ private fun RouteAccumulator.collectRoutesFromFirstFlight(
             continue
         }
 
-        flightIndex.departingFrom(secondStop).forEachConnectingFlightTo(query.to, schedule.arr(secondFlight)) { thirdFlight ->
+        flightIndex.departingFrom(secondStop).forEachConnectingFlightTo(
+            destination = query.to,
+            arrival = schedule.arr(secondFlight)
+        ) { thirdFlight ->
             add(
                 price = prefixPrice + schedule.price(thirdFlight),
                 firstDeparture = firstDeparture,

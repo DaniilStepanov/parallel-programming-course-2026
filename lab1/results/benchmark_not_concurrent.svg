@@ -10,117 +10,117 @@
 text {
    text-rendering: optimizeLegibility;
 }
-#p4dZpGb .plot-title {
+#plU2OiI .plot-title {
 fill: #474747;
 font-weight: normal;
    font-style: normal;font-family: sans-serif;
 font-size: 16.0px;
 
 }
-#p4dZpGb .plot-subtitle {
+#plU2OiI .plot-subtitle {
 fill: #474747;
 font-weight: normal;
    font-style: normal;font-family: sans-serif;
 font-size: 15.0px;
 
 }
-#p4dZpGb .plot-caption {
+#plU2OiI .plot-caption {
 fill: #474747;
 font-weight: normal;
    font-style: normal;font-family: sans-serif;
 font-size: 13.0px;
 
 }
-#p4dZpGb .hyperlink-element {
+#plU2OiI .hyperlink-element {
 fill: #118ed8;
 font-weight: normal;
    font-style: normal;
 }
-#p4dZpGb .legend-title {
+#plU2OiI .legend-title {
 fill: #474747;
 font-weight: normal;
    font-style: normal;font-family: sans-serif;
 font-size: 15.0px;
 
 }
-#p4dZpGb .legend-item {
+#plU2OiI .legend-item {
 fill: #474747;
 font-weight: normal;
    font-style: normal;font-family: sans-serif;
 font-size: 13.0px;
 
 }
-#p4dZpGb .axis-title-x {
+#plU2OiI .axis-title-x {
 fill: #474747;
 font-weight: normal;
    font-style: normal;font-family: sans-serif;
 font-size: 15.0px;
 
 }
-#p4dZpGb .axis-text-x {
+#plU2OiI .axis-text-x {
 fill: #474747;
 font-weight: normal;
    font-style: normal;font-family: sans-serif;
 font-size: 13.0px;
 
 }
-#dxYfWLD .axis-tooltip-text-x {
+#d12YVfQ .axis-tooltip-text-x {
 fill: #ffffff;
 font-weight: normal;
    font-style: normal;font-family: sans-serif;
 font-size: 13.0px;
 
 }
-#p4dZpGb .axis-title-y {
+#plU2OiI .axis-title-y {
 fill: #474747;
 font-weight: normal;
    font-style: normal;font-family: sans-serif;
 font-size: 15.0px;
 
 }
-#p4dZpGb .axis-text-y {
+#plU2OiI .axis-text-y {
 fill: #474747;
 font-weight: normal;
    font-style: normal;font-family: sans-serif;
 font-size: 13.0px;
 
 }
-#dxYfWLD .axis-tooltip-text-y {
+#d12YVfQ .axis-tooltip-text-y {
 fill: #ffffff;
 font-weight: normal;
    font-style: normal;font-family: sans-serif;
 font-size: 13.0px;
 
 }
-#p4dZpGb .facet-strip-text-x {
+#plU2OiI .facet-strip-text-x {
 fill: #474747;
 font-weight: normal;
    font-style: normal;font-family: sans-serif;
 font-size: 13.0px;
 
 }
-#p4dZpGb .facet-strip-text-y {
+#plU2OiI .facet-strip-text-y {
 fill: #474747;
 font-weight: normal;
    font-style: normal;font-family: sans-serif;
 font-size: 13.0px;
 
 }
-#dxYfWLD .tooltip-text {
+#d12YVfQ .tooltip-text {
 fill: #474747;
 font-weight: normal;
    font-style: normal;font-family: sans-serif;
 font-size: 13.0px;
 
 }
-#dxYfWLD .tooltip-title {
+#d12YVfQ .tooltip-title {
 fill: #474747;
 font-weight: bold;
    font-style: normal;font-family: sans-serif;
 font-size: 13.0px;
 
 }
-#dxYfWLD .tooltip-label {
+#d12YVfQ .tooltip-label {
 fill: #474747;
 font-weight: bold;
    font-style: normal;font-family: sans-serif;
@@ -129,62 +129,64 @@ font-size: 13.0px;
 }
 
   </style>
-  <g id="p4dZpGb">
+  <g id="plU2OiI">
     <path fill-rule="evenodd" fill="rgb(255,255,255)" fill-opacity="1.0" d="M0.0 0.0 L0.0 400.0 L600.0 400.0 L600.0 0.0 Z">
     </path>
     <g transform="translate(21.0 22.0 ) ">
       <g>
-        <g transform="translate(54.95712304215423 0.0 ) ">
+        <g transform="translate(25.941816366404606 0.0 ) ">
           <g>
-            <line x1="259.0214384789229" y1="0.0" x2="259.0214384789229" y2="338.0" stroke="rgb(233,233,233)" stroke-opacity="1.0" stroke-width="1.0" fill="none">
+            <line x1="273.5290918167977" y1="0.0" x2="273.5290918167977" y2="338.0" stroke="rgb(233,233,233)" stroke-opacity="1.0" stroke-width="1.0" fill="none">
             </line>
           </g>
         </g>
-        <g transform="translate(54.95712304215423 0.0 ) ">
+        <g transform="translate(25.941816366404606 0.0 ) ">
           <g>
-            <line x1="0.0" y1="292.2531790537796" x2="518.0428769578458" y2="292.2531790537796" stroke="rgb(233,233,233)" stroke-opacity="1.0" stroke-width="1.0" fill="none">
+            <line x1="0.0" y1="311.4510689064555" x2="547.0581836335954" y2="311.4510689064555" stroke="rgb(233,233,233)" stroke-opacity="1.0" stroke-width="1.0" fill="none">
             </line>
-            <line x1="0.0" y1="244.4290968516416" x2="518.0428769578458" y2="244.4290968516416" stroke="rgb(233,233,233)" stroke-opacity="1.0" stroke-width="1.0" fill="none">
+            <line x1="0.0" y1="271.9557007155854" x2="547.0581836335954" y2="271.9557007155854" stroke="rgb(233,233,233)" stroke-opacity="1.0" stroke-width="1.0" fill="none">
             </line>
-            <line x1="0.0" y1="196.60501464950357" x2="518.0428769578458" y2="196.60501464950357" stroke="rgb(233,233,233)" stroke-opacity="1.0" stroke-width="1.0" fill="none">
+            <line x1="0.0" y1="232.46033252471534" x2="547.0581836335954" y2="232.46033252471534" stroke="rgb(233,233,233)" stroke-opacity="1.0" stroke-width="1.0" fill="none">
             </line>
-            <line x1="0.0" y1="148.78093244736556" x2="518.0428769578458" y2="148.78093244736556" stroke="rgb(233,233,233)" stroke-opacity="1.0" stroke-width="1.0" fill="none">
+            <line x1="0.0" y1="192.96496433384527" x2="547.0581836335954" y2="192.96496433384527" stroke="rgb(233,233,233)" stroke-opacity="1.0" stroke-width="1.0" fill="none">
             </line>
-            <line x1="0.0" y1="100.95685024522754" x2="518.0428769578458" y2="100.95685024522754" stroke="rgb(233,233,233)" stroke-opacity="1.0" stroke-width="1.0" fill="none">
+            <line x1="0.0" y1="153.4695961429752" x2="547.0581836335954" y2="153.4695961429752" stroke="rgb(233,233,233)" stroke-opacity="1.0" stroke-width="1.0" fill="none">
             </line>
-            <line x1="0.0" y1="53.13276804308953" x2="518.0428769578458" y2="53.13276804308953" stroke="rgb(233,233,233)" stroke-opacity="1.0" stroke-width="1.0" fill="none">
+            <line x1="0.0" y1="113.97422795210514" x2="547.0581836335954" y2="113.97422795210514" stroke="rgb(233,233,233)" stroke-opacity="1.0" stroke-width="1.0" fill="none">
             </line>
-            <line x1="0.0" y1="5.308685840951512" x2="518.0428769578458" y2="5.308685840951512" stroke="rgb(233,233,233)" stroke-opacity="1.0" stroke-width="1.0" fill="none">
+            <line x1="0.0" y1="74.47885976123507" x2="547.0581836335954" y2="74.47885976123507" stroke="rgb(233,233,233)" stroke-opacity="1.0" stroke-width="1.0" fill="none">
+            </line>
+            <line x1="0.0" y1="34.983491570365004" x2="547.0581836335954" y2="34.983491570365004" stroke="rgb(233,233,233)" stroke-opacity="1.0" stroke-width="1.0" fill="none">
             </line>
           </g>
         </g>
       </g>
-      <g clip-path="url(#cwbrrha)" clip-bounds-jfx="[rect (54.95712304215423, 0.0), (518.0428769578458, 338.0)]">
-        <g transform="translate(54.95712304215423 0.0 ) ">
+      <g clip-path="url(#cC3iIdY)" clip-bounds-jfx="[rect (25.941816366404606, 0.0), (547.0581836335954, 338.0)]">
+        <g transform="translate(25.941816366404606 0.0 ) ">
           <g>
             <g>
               <g>
                 <g >
-                  <circle fill="#474747" stroke="#474747" stroke-opacity="0.0" stroke-width="0.0" cx="259.0214384789229" cy="15.363636363636488" r="4.4" />
-                  <circle fill="#474747" stroke="#474747" stroke-opacity="0.0" stroke-width="0.0" cx="259.0214384789229" cy="322.6363636363635" r="4.4" />
-                  <circle fill="#474747" stroke="#474747" stroke-opacity="0.0" stroke-width="0.0" cx="259.0214384789229" cy="187.92660310054453" r="4.4" />
-                  <circle fill="#474747" stroke="#474747" stroke-opacity="0.0" stroke-width="0.0" cx="259.0214384789229" cy="278.77408453876023" r="4.4" />
-                  <circle fill="#474747" stroke="#474747" stroke-opacity="0.0" stroke-width="0.0" cx="259.0214384789229" cy="133.8176654804406" r="4.4" />
+                  <circle fill="#474747" stroke="#474747" stroke-opacity="0.0" stroke-width="0.0" cx="273.5290918167977" cy="15.363636363636033" r="4.4" />
+                  <circle fill="#474747" stroke="#474747" stroke-opacity="0.0" stroke-width="0.0" cx="273.5290918167977" cy="313.6440484721934" r="4.4" />
+                  <circle fill="#474747" stroke="#474747" stroke-opacity="0.0" stroke-width="0.0" cx="273.5290918167977" cy="322.63636363636397" r="4.4" />
+                  <circle fill="#474747" stroke="#474747" stroke-opacity="0.0" stroke-width="0.0" cx="273.5290918167977" cy="284.45655089914544" r="4.4" />
+                  <circle fill="#474747" stroke="#474747" stroke-opacity="0.0" stroke-width="0.0" cx="273.5290918167977" cy="293.5803733746234" r="4.4" />
                 </g>
               </g>
             </g>
           </g>
         </g>
         <defs>
-          <clipPath id="cwbrrha">
-            <rect x="54.95712304215423" y="0.0" width="518.0428769578458" height="338.0">
+          <clipPath id="cC3iIdY">
+            <rect x="25.941816366404606" y="0.0" width="547.0581836335954" height="338.0">
             </rect>
           </clipPath>
         </defs>
       </g>
       <g>
-        <g transform="translate(54.95712304215423 338.0 ) ">
-          <g transform="translate(259.0214384789229 0.0 ) ">
+        <g transform="translate(25.941816366404606 338.0 ) ">
+          <g transform="translate(273.5290918167977 0.0 ) ">
             <line stroke-width="1.0" stroke="rgb(71,71,71)" stroke-opacity="1.0" x2="0.0" y2="4.0">
             </line>
             <g transform="translate(0.0 6.0 ) ">
@@ -193,73 +195,80 @@ font-size: 13.0px;
               </text>
             </g>
           </g>
-          <line x1="0.0" y1="0.0" x2="518.0428769578458" y2="0.0" stroke-width="1.0" stroke="rgb(71,71,71)" stroke-opacity="1.0">
+          <line x1="0.0" y1="0.0" x2="547.0581836335954" y2="0.0" stroke-width="1.0" stroke="rgb(71,71,71)" stroke-opacity="1.0">
           </line>
         </g>
-        <g transform="translate(54.95712304215423 0.0 ) ">
-          <g transform="translate(0.0 292.2531790537796 ) ">
+        <g transform="translate(25.941816366404606 0.0 ) ">
+          <g transform="translate(0.0 311.4510689064555 ) ">
             <g transform="translate(-2.0 0.0 ) ">
               <text class="axis-text-y" text-anchor="end" dy="0.35em" y="0.0">
-                <tspan>580,000</tspan>
+                <tspan>658</tspan>
               </text>
             </g>
           </g>
-          <g transform="translate(0.0 244.4290968516416 ) ">
+          <g transform="translate(0.0 271.9557007155854 ) ">
             <g transform="translate(-2.0 0.0 ) ">
               <text class="axis-text-y" text-anchor="end" dy="0.35em" y="0.0">
-                <tspan>590,000</tspan>
+                <tspan>660</tspan>
               </text>
             </g>
           </g>
-          <g transform="translate(0.0 196.60501464950357 ) ">
+          <g transform="translate(0.0 232.46033252471534 ) ">
             <g transform="translate(-2.0 0.0 ) ">
               <text class="axis-text-y" text-anchor="end" dy="0.35em" y="0.0">
-                <tspan>600,000</tspan>
+                <tspan>662</tspan>
               </text>
             </g>
           </g>
-          <g transform="translate(0.0 148.78093244736556 ) ">
+          <g transform="translate(0.0 192.96496433384527 ) ">
             <g transform="translate(-2.0 0.0 ) ">
               <text class="axis-text-y" text-anchor="end" dy="0.35em" y="0.0">
-                <tspan>610,000</tspan>
+                <tspan>664</tspan>
               </text>
             </g>
           </g>
-          <g transform="translate(0.0 100.95685024522754 ) ">
+          <g transform="translate(0.0 153.4695961429752 ) ">
             <g transform="translate(-2.0 0.0 ) ">
               <text class="axis-text-y" text-anchor="end" dy="0.35em" y="0.0">
-                <tspan>620,000</tspan>
+                <tspan>666</tspan>
               </text>
             </g>
           </g>
-          <g transform="translate(0.0 53.13276804308953 ) ">
+          <g transform="translate(0.0 113.97422795210514 ) ">
             <g transform="translate(-2.0 0.0 ) ">
               <text class="axis-text-y" text-anchor="end" dy="0.35em" y="0.0">
-                <tspan>630,000</tspan>
+                <tspan>668</tspan>
               </text>
             </g>
           </g>
-          <g transform="translate(0.0 5.308685840951512 ) ">
+          <g transform="translate(0.0 74.47885976123507 ) ">
             <g transform="translate(-2.0 0.0 ) ">
               <text class="axis-text-y" text-anchor="end" dy="0.35em" y="0.0">
-                <tspan>640,000</tspan>
+                <tspan>670</tspan>
+              </text>
+            </g>
+          </g>
+          <g transform="translate(0.0 34.983491570365004 ) ">
+            <g transform="translate(-2.0 0.0 ) ">
+              <text class="axis-text-y" text-anchor="end" dy="0.35em" y="0.0">
+                <tspan>672</tspan>
               </text>
             </g>
           </g>
         </g>
       </g>
     </g>
-    <g transform="translate(75.95712304215422 15.8 ) ">
+    <g transform="translate(46.94181636640461 15.8 ) ">
       <text class="plot-title" y="0.0">
         <tspan>NOT_CONCURRENT</tspan>
       </text>
     </g>
     <g transform="translate(15.0 191.0 ) rotate(-90.0 ) ">
       <text class="axis-title-y" y="0.0" text-anchor="middle">
-        <tspan>Operations per millisecond</tspan>
+        <tspan>Million operations per second</tspan>
       </text>
     </g>
-    <g transform="translate(334.97856152107715 394.0 ) ">
+    <g transform="translate(320.4709081832023 394.0 ) ">
       <text class="axis-title-x" y="0.0" text-anchor="middle">
         <tspan>Threads</tspan>
       </text>
@@ -267,6 +276,6 @@ font-size: 13.0px;
     <path fill="rgb(0,0,0)" fill-opacity="0.0" stroke="rgb(71,71,71)" stroke-opacity="1.0" stroke-width="0.0" d="M0.0 0.0 L0.0 400.0 L600.0 400.0 L600.0 0.0 Z" pointer-events="none">
     </path>
   </g>
-  <g id="dxYfWLD">
+  <g id="d12YVfQ">
   </g>
 </svg>

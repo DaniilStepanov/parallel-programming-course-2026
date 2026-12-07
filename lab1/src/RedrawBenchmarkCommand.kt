@@ -65,7 +65,7 @@ private fun List<BenchmarkFile>.visualizeMedians(): Plot {
     val threadCounts = measurements.map { it.first }.distinct().sorted()
     return plot(mapOf(
         "Threads" to measurements.map { it.first },
-        "Median ops/ms" to measurements.map { it.second },
+        "Million ops/s" to measurements.map { it.second / 1000 },
         "Collector" to measurements.map { it.third },
     )) {
         groupBy("Collector") {
@@ -74,12 +74,12 @@ private fun List<BenchmarkFile>.visualizeMedians(): Plot {
                     axis.name = "Threads"
                     axis.breaks(threadCounts)
                 }
-                y("Median ops/ms") { axis.name = "Median operations per millisecond" }
+                y("Million ops/s") { axis.name = "Million operations per second" }
                 color("Collector")
             }
             points {
                 x("Threads")
-                y("Median ops/ms")
+                y("Million ops/s")
                 color("Collector")
                 size = 4.0
             }

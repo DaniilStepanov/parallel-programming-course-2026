@@ -14,15 +14,15 @@ fun BenchmarkFile.visualize(): Plot {
             point.ops.map { ops -> threads to ops }
         }
     val threads = measurements.map { it.first }
-    val operationsPerMillisecond = measurements.map { it.second }
+    val millionOperationsPerSecond = measurements.map { it.second / 1000 }
 
-    return plot(mapOf("Threads" to threads, "ops/ms" to operationsPerMillisecond)) {
+    return plot(mapOf("Threads" to threads, "Million ops/s" to millionOperationsPerSecond)) {
         points {
             x("Threads") {
                 axis.name = "Threads"
                 axis.breaks(results.keys.sorted())
             }
-            y("ops/ms") { axis.name = "Operations per millisecond" }
+            y("Million ops/s") { axis.name = "Million operations per second" }
             size = 4.0
         }
         layout.title = config.collectorType.name

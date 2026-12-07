@@ -40,13 +40,15 @@ class Snapshot(
 
     private fun cumulativeSearch(fraction: Double): Long {
         require(0 < fraction && fraction <= 1)
-        val border: Double = buckets.sum() * fraction
+        val border: Double = count * fraction
         var accumulator: Long = 0
         buckets.forEachIndexed { index, bucketCount ->
             accumulator += bucketCount
             if (accumulator >= border) return index * 4L
         }
-        error("Code should be unreachable")
+        // Stages 2 and 3 intentionally allow torn snapshots: count can exceed
+        // the sum of the copied buckets. Keep collecting consistency results.
+        return buckets.lastIndex * 4L
     }
 
     fun measureConsistency(): ConsistencyType = consistencyType(buckets.sum(), count)

@@ -18,7 +18,6 @@ import kotlin.io.path.*
 import kotlin.random.Random
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeSource
 
 private val maxProcs get() = Runtime.getRuntime().availableProcessors()
 private const val RANDOM_SEED = 42L
@@ -41,11 +40,16 @@ class RunBenchmarkCommand : CliktCommand(name = "benchmark") {
     val singleRunTime: Duration by option("--single-run-time")
         .convert { Duration.parse(it) }
         .default(5.seconds)
+        .check("Must be positive and finite") { it.isPositive() && it.isFinite() }
 
     val maxThreads: Int by option("--max-threads")
         .int()
-        .default(maxProcs)
+        .defaultLazy { if (collectorType == CollectorType.NOT_CONCURRENT) 1 else maxProcs }
         .check("Must be in 1..$maxProcs") { it in 1..maxProcs }
+
+    val threadCounts: List<Int> by option("--threads", help = "Comma-separated benchmark thread counts")
+        .convert { text -> text.split(',').map { it.trim().toInt() } }
+        .defaultLazy { listOf(1, 2, 4, 8, 16).filter { it <= maxThreads } }
 
     val consistencyThreads: Int by option("--consistency-threads")
         .int()
@@ -66,6 +70,9 @@ class RunBenchmarkCommand : CliktCommand(name = "benchmark") {
 
     @OptIn(ExperimentalSerializationApi::class)
     override fun run() {
+        require(collectorType != CollectorType.DOUBLE_BUFFER_NO_RECHECK) {
+            "Use the consistency command for the deliberately broken experiment"
+        }
         val config = BenchmarkConfig(
             collectorType,
             inputSize,
@@ -74,20 +81,30 @@ class RunBenchmarkCommand : CliktCommand(name = "benchmark") {
             consistencyThreads,
             consistencyIterations,
             repeats,
-            seed
+            seed,
+            threadCounts
         )
         resultsOutputDir.createDirectories()
-        val benchmarkResults = createOutputFile(resultsOutputDir, collectorType, "json")
-        val benchmarkPlot = createOutputFile(resultsOutputDir, collectorType, "svg")
         val bench = config.runBench()
         val consistency = config.runConsistencyTest()
         println(consistency.toPrettyString())
-        val results = BenchmarkFile(config, bench, consistency)
+        val results = BenchmarkFile(config, bench, consistency, benchmarkEnvironment())
+        val benchmarkResults = createOutputFile(resultsOutputDir, collectorType, "json")
+        val benchmarkPlot = createOutputFile(resultsOutputDir, collectorType, "svg")
         benchmarkResults.outputStream().use {
             Json.encodeToStream(results, it)
         }
         benchmarkPlot.bufferedWriter().use {
             it.write(results.visualize().toSVG())
+        }
+        if (collectorType != CollectorType.NAIVELY_SYNCHRONIZED_EMPTY_BODY) {
+            check(bench.values.all { it.finalExpectedCount == it.finalActualCount }) { "Benchmark lost or duplicated records" }
+            check(consistency.finalExpectedCount == consistency.finalActualCount) { "Stress test lost or duplicated records" }
+        }
+        if (collectorType == CollectorType.DOUBLE_BUFFER || collectorType == CollectorType.NAIVELY_SYNCHRONIZED) {
+            check(consistency.counts.filterKeys { it != ConsistencyType.CONSISTENT }.values.sum() == 0) {
+                "A collector that promises consistent snapshots returned a torn snapshot"
+            }
         }
     }
 
@@ -101,26 +118,27 @@ class RunBenchmarkCommand : CliktCommand(name = "benchmark") {
     }
     private fun BenchmarkConfig.runConsistencyTest(): ConsistencyTestResults {
         echo("Consistency test for $collectorType with consistencyTestThreads = $consistencyTestThreads:")
-        var oldMark = TimeSource.Monotonic.markNow()
+        if (collectorType == CollectorType.NOT_CONCURRENT) {
+            return measureSequentialConsistency(collectorType.createMetricsCollector(), consistencyIterations, seed)
+        }
         return measureConsistency(
             collector = collectorType.createMetricsCollector(),
             iterations = consistencyIterations,
             threads = consistencyTestThreads,
             seed = seed,
         ) { i, consistencyType ->
-            val new = TimeSource.Monotonic.markNow()
-            val diff = new - oldMark
-            oldMark = new
-            echo("${INDENT}Iteration $i, ${ConsistencyType::class.simpleName}: ${consistencyType.name}, $diff")
+            if ((i + 1) % 1000 == 0) echo("${INDENT}Snapshot ${i + 1}: ${consistencyType.name}")
         }
     }
 
     private fun BenchmarkConfig.runBench(): Map<Int, BenchmarkPoint> {
         echo("Starting benchmark for $collectorType with maxThreads = $maxThreads")
-        return (1..maxThreads).associateWith { threads ->
+        val values = Random(seed).generateMetrics(inputSize)
+        echo("Zipf: bucket 0 = ${values.count { it < 4 } * 100.0 / values.size}%, shard 0 = ${values.count { (it / 4) % 16 == 0 } * 100.0 / values.size}%")
+        return threadCounts.associateWith { threads ->
             echo("Benchmark ${collectorType.name} with threads = $threads:")
             val benchmarkPoint = collectorType.createMetricsCollector().benchmark(
-                values = Random(seed).generateMetrics(inputSize),
+                values = values,
                 threads = threads,
                 time = singleRunTime,
                 repeats = repeats,

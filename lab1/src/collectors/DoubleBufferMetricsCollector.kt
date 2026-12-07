@@ -9,7 +9,7 @@ import kotlin.math.max
 
 private const val NOWHERE = -1
 
-class DoubleBufferMetricsCollector : MetricsCollector {
+class DoubleBufferMetricsCollector(private val recheckActive: Boolean = true) : MetricsCollector {
     private val allStates = mutableListOf<ThreadBuffers>()
     private val allStatesLock = Any()
     private val myState = ThreadLocal.withInitial {
@@ -30,7 +30,8 @@ class DoubleBufferMetricsCollector : MetricsCollector {
         while (true) {
             b = active
             my.inside.set(b)
-            if (active == b)
+            // Disabling this check is the deliberately broken Stage 4 experiment.
+            if (!recheckActive || active == b)
                 break
             my.inside.setRelease(NOWHERE)
         }
