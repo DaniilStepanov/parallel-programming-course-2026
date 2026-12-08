@@ -26,12 +26,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
-/**
- * Asynchronous stage-2 aggregator: one non-blocking airline request per unique {@link PriceKey},
- * chained with {@link CompletableFuture} and gated per-airline by an {@link AsyncSemaphore}.
- * A deadline timer cancels the still-in-flight requests (real {@link PriceCall#cancel()}, not the
- * future) and completes the answer.
- */
 public class AsyncAggregator implements Aggregator {
 
     private static final long MARGIN_NANOS = 15_000_000L;

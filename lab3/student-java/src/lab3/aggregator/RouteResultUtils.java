@@ -10,17 +10,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/** Shared answer-building logic for the stage 2 aggregators. */
 public final class RouteResultUtils {
 
     private RouteResultUtils() {
     }
 
-    /**
-     * Turn the collected live prices into a per-route result list and the sorted top.
-     * A route is PRICED only if every flight has a live price; NO_SEATS if an answered
-     * flight is missing from its airline's answer; otherwise UNPRICED.
-     */
     public static Answer buildAnswer(Search s, Map<PriceKey, PriceResult> results) {
         List<Answer.RouteResult> res = new ArrayList<>(s.routes().size());
         for (Search.Route route : s.routes()) {

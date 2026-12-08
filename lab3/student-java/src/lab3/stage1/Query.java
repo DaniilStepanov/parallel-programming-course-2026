@@ -5,7 +5,6 @@ import lab3.Schedule;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** One route query: FROM TO D, meaning "from airport, to airport, departure day". */
 public final class Query {
     private static final Pattern LINE_PATTERN =
             Pattern.compile("^([A-Z]{3})\\s+([A-Z]{3})\\s+(\\d+)$");
@@ -34,7 +33,6 @@ public final class Query {
         return this.day;
     }
 
-    /** Resolves the airport codes to ids once, ahead of the timed search. */
     public void resolveIds(Schedule schedule) {
         this.fromId = schedule.airportId(this.from);
         this.toId = schedule.airportId(this.to);

@@ -5,11 +5,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/**
- * A non-blocking counting semaphore for the asynchronous aggregator. Acquire returns a
- * {@link CompletableFuture} that completes when a permit is available; it never blocks the
- * caller (important because the caller runs on the airline client's reader thread).
- */
 public final class AsyncSemaphore {
 
     private static final CompletableFuture<Void> COMPLETED = CompletableFuture.completedFuture(null);

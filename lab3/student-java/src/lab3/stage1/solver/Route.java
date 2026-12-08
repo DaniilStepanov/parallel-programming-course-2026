@@ -2,13 +2,7 @@ package lab3.stage1.solver;
 
 import java.util.Comparator;
 
-/**
- * One candidate route: total price, total travel minutes, and up to three flight ids (unused trailing ids are
- * -1). Shared by the sequential and ForkJoin solvers and by their merge logic so the total ordering is defined
- * exactly once.
- */
 final class Route implements Comparable<Route> {
-    /** Total order matching the reference solver: price, travel time, then lexicographic flight ids. */
     static final Comparator<Route> ORDERING = (left, right) -> {
         if (left.price != right.price) {
             return Integer.compare(left.price, right.price);

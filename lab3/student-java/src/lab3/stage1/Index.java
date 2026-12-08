@@ -4,18 +4,6 @@ import lab3.Schedule;
 
 import java.util.Arrays;
 
-/**
- * Flight index built once before any query. Two parallel structures, both sorted by departure minute and
- * packed into a single long per flight to minimise cache misses:
- * <ul>
- *   <li>direct: per source airport, every departing flight. Used for the first two legs.</li>
- *   <li>reverse: per destination airport, every arriving flight (bucket otherEnd = source), with per-source
- *       subranges. Used to enumerate the third leg directly into the destination without scanning a whole hub.</li>
- * </ul>
- * <p>
- * Packed long layout: {@code (otherEnd << 49) | (dep << 25) | flightId}, so a bucket sorts by
- * source, then departure minute, then flight id, which makes range lookups exact binary searches.
- */
 public final class Index {
     private static final long ID_BITS = 0x1FFFFFFL;
     private static final int DEP_SHIFT = 25;
@@ -32,7 +20,6 @@ public final class Index {
     private final long[][] reverseKeys;
     private final int[][] reverseArr;
     private final int[][] reversePrice;
-    /** reverseOffsets[destAirport][otherEnd] and [otherEnd + 1] bound the slice of flights otherEnd -> destAirport. */
     private final int[][] reverseOffsets;
 
     Index(Schedule schedule) {
@@ -102,7 +89,6 @@ public final class Index {
         this.reverseOffsets[airport] = Index.buildOffsets(reverseList, this.schedule.nAirports);
     }
 
-    /** Index range of all flights out of {@code airport} with departure in [after, before] inclusive. */
     public long directRange(int airport, int after, int before) {
         long[] keys = this.directKeys[airport];
         int from = Index.lowerBound(keys, 0, keys.length, Index.pack(0, after, 0));
@@ -110,7 +96,6 @@ public final class Index {
         return Index.range(from, to);
     }
 
-    /** Index range of flights otherEnd -> {@code destAirport} with departure in [after, before] inclusive. */
     public long reverseRange(
             int destAirport,
             int otherEnd,

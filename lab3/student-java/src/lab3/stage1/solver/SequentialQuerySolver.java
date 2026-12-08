@@ -8,11 +8,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/**
- * Sequential solver: single-threaded search over routes of 1 to 3 consecutive flights. This is the correctness
- * baseline for all parallel solvers. The route search itself lives in {@link RouteSearch}; this class supplies
- * the fixed-size top-K sink and drives the full first-leg range.
- */
 public final class SequentialQuerySolver implements QuerySolver {
     private static final int CAPACITY = 10;
 
@@ -60,7 +55,6 @@ public final class SequentialQuerySolver implements QuerySolver {
         return this.lastTotalWork;
     }
 
-    /** Fixed-size holder for the ten cheapest routes; exposes the current worst price for pruning. */
     private static final class TopK implements TopResult {
         private final Route[] top = new Route[SequentialQuerySolver.CAPACITY];
         private int size = 0;

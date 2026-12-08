@@ -25,16 +25,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
-/**
- * Blocking stage-2 aggregator: a fixed-size pool of worker threads each call
- * {@link AirlineClient#get} (which cancels via timeout/interrupt), gated per-airline by a
- * {@link Semaphore}. A deadline timer completes the answer if the workers are too slow.
- */
 public class BlockingAggregator implements Aggregator {
 
-    /** Stop issuing new requests this much before the deadline (ms-scale overhead of cancel + answer build). */
     private static final long SOFT_MARGIN_NANOS = 15_000_000L;
-    /** Hard stop to assemble the answer before the deadline. */
     private static final long HARD_MARGIN_NANOS = 10_000_000L;
 
     private final ExecutorService workers;
@@ -85,11 +78,11 @@ public class BlockingAggregator implements Aggregator {
     }
 
     private void fetchOne(
-            Search s,
-            PriceKey key,
-            Map<PriceKey, PriceResult> results,
-            AtomicInteger remaining,
-            CompletableFuture<Answer> result
+        Search s,
+        PriceKey key,
+        Map<PriceKey, PriceResult> results,
+        AtomicInteger remaining,
+        CompletableFuture<Answer> result
     ) {
         PriceResult priceResult = null;
         boolean acquired = false;
@@ -120,11 +113,11 @@ public class BlockingAggregator implements Aggregator {
     }
 
     private void finish(
-            Search s,
-            Map<PriceKey, PriceResult> results,
-            AtomicInteger remaining,
-            CompletableFuture<Answer> result,
-            boolean force
+        Search s,
+        Map<PriceKey, PriceResult> results,
+        AtomicInteger remaining,
+        CompletableFuture<Answer> result,
+        boolean force
     ) {
         if (remaining.decrementAndGet() != 0 && !force) {
             return;

@@ -103,7 +103,12 @@ def measure(args, config):
 def build_configs(args):
     configs = []
     for impl in args.impls:
-        configs.append(Config(impl, impl, args.opt_pool))
+        if impl == args.blocking_impl:
+            # Show the blocking impl once per pool size on the p99/answered charts.
+            for p in args.blocking_pools:
+                configs.append(Config("%s pool=%d" % (impl, p), impl, p))
+        else:
+            configs.append(Config(impl, impl, args.opt_pool))
     return configs
 
 
@@ -188,10 +193,6 @@ def main():
     args.rates = sorted({int(float(r)) for r in args.rates.split(",") if r.strip()})
     args.blocking_pools = sorted({int(p) for p in args.blocking_pools.split(",") if p.strip()})
 
-    global _POOL_CONF
-    _POOL_CONF = [Config("%s pool=%d" % (args.blocking_impl, p), args.blocking_impl, p)
-                  for p in args.blocking_pools]
-
     configs = build_configs(args)
 
     print("plot_stage2: impls=%s rates=%s seconds=%d warmup=%d blocking_pools=%s"
@@ -203,20 +204,14 @@ def main():
         print("measuring %s" % c.label)
         data[c.label] = measure(args, c)
 
-    # Pool-compare: re-measure the blocking impl at each pool size of --blocking-pools.
-    pool_data = {}
-    for c in _POOL_CONF:
-        print("measuring %s (pool compare)" % c.label)
-        pool_data[c.pool] = measure(args, c)
+    # Pool-compare reuses the blocking impl curves already measured for the p99/answered charts.
+    pool_data = {c.pool: data[c.label] for c in configs if c.impl == args.blocking_impl}
 
     plot_p99(args.outdir, configs, data)
     plot_answered(args.outdir, configs, data)
     plot_pool_compare(args.outdir, args, pool_data)
 
     print("graphs written to %s" % args.outdir)
-
-
-_POOL_CONF = []
 
 
 if __name__ == "__main__":

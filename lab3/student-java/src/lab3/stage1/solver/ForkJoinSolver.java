@@ -6,32 +6,12 @@ import lab3.stage1.Query;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
-import java.util.PriorityQueue;
 import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.RecursiveTask;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/**
- * Parallel solver built on a dedicated {@link ForkJoinPool} and {@link RecursiveTask}. Requests are still solved
- * one at a time; within a single request the first-leg range (every flight out of FROM on the query day) is split
- * recursively and distributed across worker threads using work stealing.
- *
- * <p>The first-leg range is divided purely by <em>count</em>: ranges are split at the midpoint, and only once a
- * sub-range is a single first flight is that flight's second-leg range (a separate, possibly large window) split
- * into chunked {@link SecondRangeTask} leaves down to {@code threshold}. Because routes rooted at different
- * unit-slices never interact, each slice contributes an independent count and an independent top-K, and the
- * global top-K is the best ten of the union of slice top-Ks (see {@link #merge}). Every unit runs
- * {@link RouteSearch}, identical to the sequential solver, so results are identical regardless of thread count.
- *
- * <p>A single {@link AtomicInteger} worst price is shared across all leaves of one query: as soon as any worker
- * finds a cheap route, every {@link RouteSearch} call prunes third legs against that tighter bound. The bound
- * only ever shrinks and never goes below the true global worst, so it can never cause a top-K route to be
- * dropped. This is the main algorithmic win over a per-slice bound alone.
- */
 public final class ForkJoinSolver implements QuerySolver, AutoCloseable {
-    private static final int CAPACITY = 10;
 
     private final Schedule schedule;
     private final Index index;
@@ -97,16 +77,11 @@ public final class ForkJoinSolver implements QuerySolver, AutoCloseable {
         return this.lastTotalWork;
     }
 
-    /** Releases the dedicated pool's threads. Safe to call once no more queries will be issued. */
     @Override
     public void close() {
         this.pool.shutdown();
     }
 
-    /**
-     * A contiguous range of first-leg rows {@code [f1Start, f1End)}. Split by row count at the midpoint; a range
-     * of exactly one first flight is forwarded to a {@link SecondRangeTask} over that flight's second-leg window.
-     */
     private static final class FirstLegTask extends RecursiveTask<QuerySolver.QueryResult> {
         private final Index index;
         private final int originAirport;
@@ -137,15 +112,6 @@ public final class ForkJoinSolver implements QuerySolver, AutoCloseable {
             this.work = work;
         }
 
-        private int workerIndex() {
-            Thread t = Thread.currentThread();
-            if (t instanceof java.util.concurrent.ForkJoinWorkerThread worker) {
-                int idx = worker.getPoolIndex();
-                return (idx >= 0 && idx < this.work.length) ? idx : this.work.length - 1;
-            }
-            return this.work.length - 1;
-        }
-
         @Override
         protected QuerySolver.QueryResult compute() {
             int span = this.f1End - this.f1Start;
@@ -165,8 +131,8 @@ public final class ForkJoinSolver implements QuerySolver, AutoCloseable {
                             Index.rangeTo(range),
                             this.shared
                     );
-                    this.account(count);
-                    this.share(topK);
+                    Workers.account(count, this.work);
+                    Workers.share(topK, this.shared);
                     return new QuerySolver.QueryResult(count, topK.sorted());
                 }
                 long secondRange = RouteSearch.secondLegRange(this.index, this.originAirport, this.f1Start);
@@ -211,21 +177,6 @@ public final class ForkJoinSolver implements QuerySolver, AutoCloseable {
             QuerySolver.QueryResult leftResult = left.join();
             return ForkJoinSolver.merge(leftResult, rightResult);
         }
-
-        private void account(long routes) {
-            if (routes != 0L) {
-                this.work[this.workerIndex()] += routes;
-            }
-        }
-
-        /** Publish this leaf's worst price so every other leaf can prune against the tightest bound so far. */
-        private void share(LocalTopK topK) {
-            int worst = topK.worstPrice();
-            int current = this.shared.get();
-            while (worst < current && !this.shared.compareAndSet(current, worst)) {
-                current = this.shared.get();
-            }
-        }
     }
 
     private static final class SecondRangeTask extends RecursiveTask<QuerySolver.QueryResult> {
@@ -261,15 +212,6 @@ public final class ForkJoinSolver implements QuerySolver, AutoCloseable {
             this.work = work;
         }
 
-        private int workerIndex() {
-            Thread t = Thread.currentThread();
-            if (t instanceof java.util.concurrent.ForkJoinWorkerThread worker) {
-                int idx = worker.getPoolIndex();
-                return (idx >= 0 && idx < this.work.length) ? idx : this.work.length - 1;
-            }
-            return this.work.length - 1;
-        }
-
         @Override
         protected QuerySolver.QueryResult compute() {
             int span = this.f2End - this.f2Start;
@@ -285,8 +227,8 @@ public final class ForkJoinSolver implements QuerySolver, AutoCloseable {
                         this.f2End,
                         this.shared
                 );
-                this.account(count);
-                this.share(topK);
+                Workers.account(count, this.work);
+                Workers.share(topK, this.shared);
                 return new QuerySolver.QueryResult(count, topK.sorted());
             }
 
@@ -319,24 +261,8 @@ public final class ForkJoinSolver implements QuerySolver, AutoCloseable {
             QuerySolver.QueryResult leftResult = left.join();
             return ForkJoinSolver.merge(leftResult, rightResult);
         }
-
-        private void account(long routes) {
-            if (routes != 0L) {
-                this.work[this.workerIndex()] += routes;
-            }
-        }
-
-        /** Publish this leaf's worst price so every other leaf can prune against the tightest bound so far. */
-        private void share(LocalTopK topK) {
-            int worst = topK.worstPrice();
-            int current = this.shared.get();
-            while (worst < current && !this.shared.compareAndSet(current, worst)) {
-                current = this.shared.get();
-            }
-        }
     }
 
-    /** Global top-K over the union of two child top-Ks; counts are additive. */
     private static QuerySolver.QueryResult merge(
             QuerySolver.QueryResult left,
             QuerySolver.QueryResult right
@@ -354,73 +280,11 @@ public final class ForkJoinSolver implements QuerySolver, AutoCloseable {
         }
 
         Arrays.sort(candidates, Route.ORDERING);
-        int kept = Math.min(ForkJoinSolver.CAPACITY, total);
+        int kept = Math.min(LocalTopK.CAPACITY, total);
         List<QuerySolver.RouteRes> top = new ArrayList<>(kept);
         for (int j = 0; j < kept; j++) {
             top.add(candidates[j].toResult());
         }
         return new QuerySolver.QueryResult(count, top);
-    }
-
-    /** Per-leaf bounded top-K backed by a {@link PriorityQueue} with the worst route at the head. */
-    private static final class LocalTopK implements TopResult {
-        private static final Comparator<Route> WORST_FIRST = Route.ORDERING.reversed();
-
-        private final PriorityQueue<Route> worstFirst = new PriorityQueue<>(
-                ForkJoinSolver.CAPACITY + 1,
-                LocalTopK.WORST_FIRST
-        );
-
-        @Override
-        public int worstPrice() {
-            return this.worstFirst.size() < ForkJoinSolver.CAPACITY
-                    ? Integer.MAX_VALUE
-                    : this.worstFirst.peek().price;
-        }
-
-        @Override
-        public void offer(
-                int flightId1,
-                int flightId2,
-                int flightId3,
-                int price,
-                int travelMinutes
-        ) {
-            if (this.worstFirst.size() < ForkJoinSolver.CAPACITY) {
-                this.worstFirst.add(new Route(
-                        price,
-                        travelMinutes,
-                        flightId1,
-                        flightId2,
-                        flightId3
-                ));
-                return;
-            }
-            Route worst = this.worstFirst.peek();
-            if (price > worst.price) {
-                return;
-            }
-            Route candidate = new Route(
-                    price,
-                    travelMinutes,
-                    flightId1,
-                    flightId2,
-                    flightId3
-            );
-            if (candidate.compareTo(worst) < 0) {
-                this.worstFirst.poll();
-                this.worstFirst.add(candidate);
-            }
-        }
-
-        List<QuerySolver.RouteRes> sorted() {
-            Route[] copy = this.worstFirst.toArray(new Route[0]);
-            Arrays.sort(copy, Route.ORDERING);
-            List<QuerySolver.RouteRes> result = new ArrayList<>(copy.length);
-            for (Route route : copy) {
-                result.add(route.toResult());
-            }
-            return result;
-        }
     }
 }

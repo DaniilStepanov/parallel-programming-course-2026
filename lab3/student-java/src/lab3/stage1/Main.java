@@ -13,14 +13,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Stage 1 entry point: reads the schedule, builds the index once and solves every query in order.
- *
- * <p>Supports a benchmarking mode. When {@code --warmup} or {@code --runs} differs from the defaults
- * (warmup=0, runs=1), instead of printing per-query results it emits one CSV row per measured run with the
- * timing, the result count and, for every {@link QuerySolver}, the work attributed to each worker. That CSV is
- * the input for the plotting script ({@code tools/plot_results.py}).
- */
 public final class Main {
     public static void main(String[] commandLineArguments) throws IOException {
         Args args = Args.parse(commandLineArguments);
