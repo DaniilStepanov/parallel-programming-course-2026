@@ -8,10 +8,11 @@ CSV rows that Main emits in measurement mode (--warmup/--runs) and produces the 
      (--solvers, e.g. forkjoin and stream) against the sequential baseline;
   2. query time vs split threshold (log-x) per requested heavy query at a fixed thread count. Threshold is a
      forkjoin concept only (the StreamSolver has no threshold / granularity knob), so this sweep runs forkjoin;
-  3. per-thread work bars (avg over runs) for the fastest measured forkjoin configuration and for the
-     fastest StreamSolver configuration, drawn side by side per query. Both solvers report per-worker
-     work (the lane is the pool worker's getPoolIndex()); the stream solver's units are first flights, and
-     each unit is attributed to whichever worker processed it, so a heavy "hub" unit shows up as one tall bar.
+  3. per-thread work bars for a single (representative) run of the fastest measured forkjoin configuration
+     and of the fastest StreamSolver configuration, drawn side by side per query. Both solvers report
+     per-worker work (the lane is the pool worker's getPoolIndex()); leaf->worker assignment is
+     nondeterministic because of work stealing, so a single run is illustrative, not an average - and a
+     heavy "hub" unit shows up as one tall bar.
 
 Nothing here is hard-coded to the data. The logical CPU count P is read from the OS (nproc/os.cpu_count()).
 """
@@ -206,31 +207,36 @@ def plot_threshold(outdir, p, threads, by_threshold, queries_to_plot):
         plt.close(fig)
 
 
-def draw_work_hist(ax, rows, threads, label, color):
-    # Average each lane's enumerated-work over every measured run: both pool-based solvers assign leaves to
-    # workers (getPoolIndex()) via work stealing, which is nondeterministic per run, so the mean is stable.
-    # Lanes 0..threads-1 are the pool workers; the extra "external caller" lane (index == threads) is reserved
-    # but never actually used (both solvers run under invoke()/join(), so the submitting thread does no leaf
-    # work), so it is omitted here to avoid an always-empty last column.
+def representative_run(rows):
+    """Pick a single run whose time is closest to the median, as a stable single-run sample."""
+    if not rows:
+        return None
+    med = statistics.median(r["ms"] for r in rows)
+    return min(rows, key=lambda r: abs(r["ms"] - med))
+
+
+def draw_work_hist(ax, run, threads, label, color):
+    # A single run: both pool-based solvers assign leaves to workers (getPoolIndex()) via work stealing, so
+    # the per-run assignment is nondeterministic and we deliberately do NOT average it out. Lanes 0..threads-1
+    # are the pool workers; the extra "external caller" lane (index == threads) is reserved but never actually
+    # used (both solvers run under invoke()/join(), so the submitting thread does no leaf work), so it is
+    # omitted here to avoid an always-empty last column.
     n_lanes = threads
-    acc = [0.0] * n_lanes
-    for r in rows:
-        for i, w in enumerate(parse_thread_work(r["thread_work"], n_lanes)):
-            acc[i] += w
-    avg = [w / len(rows) for w in acc]
-    idx = list(range(len(avg)))
-    ax.bar(idx, avg, color=color)
+    work = parse_thread_work(run["thread_work"], n_lanes)
+    idx = list(range(len(work)))
+    ax.bar(idx, work, color=color)
     ax.set_xticks(idx)
     ax.set_xticklabels(["w%d" % i for i in idx])
     ax.set_xlabel("worker lane (%s, threads=%d)" % (label, threads))
-    ax.set_ylabel("routes enumerated per thread (avg over %d runs)" % len(rows))
+    ax.set_ylabel("routes enumerated per thread (single run)")
     ax.grid(True, axis="y", alpha=0.3)
 
 
 def plot_work(outdir, p, fj_work, stream_work, baseline):
     # Two histograms side by side (README: "simplest and fastest"): forkjoin (fastest) and stream (simplest
     # parallel version). Both use the same thread count for a given query (forkjoin's fastest), so the lane
-    # counts match and the two distributions are directly comparable.
+    # counts match and the two distributions are directly comparable. Each bar set is a single representative
+    # run, not the mean over runs.
     qids = list(dict.fromkeys(list(fj_work) + list(stream_work)))
     for qid in qids:
         qn = int(qid[1:])
@@ -238,12 +244,12 @@ def plot_work(outdir, p, fj_work, stream_work, baseline):
         ax_fj, ax_st = axes[0][0], axes[0][1]
         if qid in fj_work:
             threads, rows = fj_work[qid]
-            draw_work_hist(ax_fj, rows, threads, "forkjoin", "tab:green")
+            draw_work_hist(ax_fj, representative_run(rows), threads, "forkjoin", "tab:green")
         else:
             ax_fj.axis("off")
         if qid in stream_work:
             threads, rows = stream_work[qid]
-            draw_work_hist(ax_st, rows, threads, "stream", "tab:orange")
+            draw_work_hist(ax_st, representative_run(rows), threads, "stream", "tab:orange")
         else:
             ax_st.axis("off")
         fig.suptitle("%s per-thread work (P=%d)" % (key(qn, baseline), p))

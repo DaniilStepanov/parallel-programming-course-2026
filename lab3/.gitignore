@@ -2,3 +2,4 @@ data/schedule.bin
 student-java/out/
 student-java/mock/out/
 student-cpp/out/
+**/__pycache__
