@@ -1,0 +1,4 @@
+{
+    "C_Cpp.default.compileCommands": "${workspaceFolder}/build-conan/build/Release/compile_commands.json",
+    "C_Cpp.default.cppStandard": "c++20"
+}
