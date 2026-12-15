@@ -1,5 +1,8 @@
 #include "collector.h"
 #include "generator.h"
+#ifdef STRESS_MODE
+#include "stress.h"
+#endif
 #include <algorithm>
 #include <iostream>
 
@@ -72,6 +75,9 @@ private:
   mutable std::array<std::mutex, groupsCnt> mtx_{};
 };
 
+#ifdef STRESS_MODE
+int main() { return runConsistencyStress<MetricsCollectorPh2>("phase2"); }
+#else
 int main() {
   auto nproc = std::thread::hardware_concurrency();
   for (size_t i = 1; i <= nproc; i <<= 1) {
@@ -79,3 +85,4 @@ int main() {
     std::cout << "threads = " << i << " ops = " << ops << "\n";
   }
 }
+#endif

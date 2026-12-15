@@ -43,3 +43,15 @@ add_executable(phase4 phase4.cpp)
 
 add_executable(phase4-no-check phase4.cpp)
 target_compile_definitions(phase4-no-check PUBLIC SKIP_ACTIVE_RECHECK)
+
+add_executable(stress2 phase2.cpp)
+target_compile_definitions(stress2 PRIVATE STRESS_MODE)
+
+add_executable(stress3 phase3.cpp)
+target_compile_definitions(stress3 PRIVATE STRESS_MODE)
+
+add_executable(stress4 phase4.cpp)
+target_compile_definitions(stress4 PRIVATE STRESS_MODE)
+
+add_executable(stress4-no-check phase4.cpp)
+target_compile_definitions(stress4-no-check PRIVATE STRESS_MODE SKIP_ACTIVE_RECHECK)

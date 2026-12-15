@@ -1,8 +1,12 @@
 #include "collector.h"
 #include "generator.h"
+#ifdef STRESS_MODE
+#include "stress.h"
+#endif
 #include <algorithm>
 #include <atomic>
 #include <iostream>
+#include <memory>
 
 constexpr size_t groupSize = 16;
 static_assert(bucketsCnt % groupSize == 0);
@@ -82,6 +86,9 @@ private:
   std::vector<std::unique_ptr<MetricsCollectorViewPh3>> views;
 };
 
+#ifdef STRESS_MODE
+int main() { return runConsistencyStress<MetricsCollectorPh3>("phase3"); }
+#else
 int main() {
   auto nproc = std::thread::hardware_concurrency();
   for (size_t i = 1; i <= nproc; i <<= 1) {
@@ -89,3 +96,4 @@ int main() {
     std::cout << "threads = " << i << " ops = " << ops << "\n";
   }
 }
+#endif

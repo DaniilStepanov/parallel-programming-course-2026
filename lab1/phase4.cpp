@@ -1,6 +1,9 @@
 
 #include "collector.h"
 #include "generator.h"
+#ifdef STRESS_MODE
+#include "stress.h"
+#endif
 #include <algorithm>
 #include <atomic>
 #include <functional>
@@ -109,6 +112,15 @@ private:
   std::atomic<int> active{};
 };
 
+#ifdef STRESS_MODE
+#ifdef SKIP_ACTIVE_RECHECK
+int main() {
+  return runConsistencyStress<MetricsCollectorPh4>("phase4-no-check");
+}
+#else
+int main() { return runConsistencyStress<MetricsCollectorPh4>("phase4"); }
+#endif
+#else
 int main() {
   auto nproc = std::thread::hardware_concurrency();
   for (size_t i = 1; i <= nproc; i <<= 1) {
@@ -116,3 +128,4 @@ int main() {
     std::cout << "threads = " << i << " ops = " << ops << "\n";
   }
 }
+#endif
