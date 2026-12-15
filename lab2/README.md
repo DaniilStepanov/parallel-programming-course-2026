@@ -830,15 +830,17 @@ mode=volatile samples=2,000,000
 
 | Режим | (0, 0) есть? | Пояснение |
 |---|---|---|
-| `relaxed` / `plain` | | |
-| `acqrel` | | |
-| `seqcst` / `volatile` | | |
-| `naive` | | |
+| `relaxed` / `plain` | да | TODO |
+| `acqrel` | да | TODO |
+| `seqcst` / `volatile` | нет | TODO |
+| `naive` | да, 3 из 3 | TODO |
 
 #### Размер пачки (задание 7.1)
 | Команда | (0, 0), % |
 |---|---|
-| `acqrel 200000 100` | |
-| `acqrel 200 100000` | |
+| `acqrel 200000 100` | `2.820%` |
+| `acqrel 200 100000` | `7.642%` |
+
+TODO: ответы на вопросы этапа 7.
 
 ---
