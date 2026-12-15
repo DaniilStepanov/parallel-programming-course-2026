@@ -1,0 +1,5 @@
+test,label,snapshots,broken,broken_percent,sum_lt_count,sum_gt_count,actual_calls,final_count,count_diff
+stress2,Этап 2: Шардированный лок,10000,9993,99.93,9993,0,952830,952830,0
+stress3,Этап 3: Thread-Local состояние,10000,9951,99.51,9939,12,8626768,8626768,0
+stress4,Этап 4: Двойная буферизация,10000,0,0.0,0,0,5628096,5628096,0
+stress4-no-check,Этап 4 (без шага 3): без проверки active,10000,3011,30.11,0,3011,5121504,5121503,-1

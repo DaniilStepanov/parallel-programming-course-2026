@@ -18,6 +18,7 @@ pkgs.mkShell {
     git
     curl
     gdb
+    python3
   ];
 
   shellHook = ''

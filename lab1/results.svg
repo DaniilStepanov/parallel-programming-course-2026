@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="560" viewBox="0 0 1120 560">
+<rect width="100%" height="100%" fill="white"/>
+<style>text{font-family:sans-serif;font-size:13px;fill:#222}.axis{stroke:#333;stroke-width:1.5}.grid{stroke:#ddd;stroke-width:1}</style>
+<line class="grid" x1="85" y1="495.0" x2="760" y2="495.0"/>
+<text x="75" y="499.0" text-anchor="end">0</text>
+<line class="grid" x1="85" y1="405.0" x2="760" y2="405.0"/>
+<text x="75" y="409.0" text-anchor="end">314</text>
+<line class="grid" x1="85" y1="315.0" x2="760" y2="315.0"/>
+<text x="75" y="319.0" text-anchor="end">627</text>
+<line class="grid" x1="85" y1="225.0" x2="760" y2="225.0"/>
+<text x="75" y="229.0" text-anchor="end">941</text>
+<line class="grid" x1="85" y1="135.0" x2="760" y2="135.0"/>
+<text x="75" y="139.0" text-anchor="end">1254</text>
+<line class="grid" x1="85" y1="45.0" x2="760" y2="45.0"/>
+<text x="75" y="49.0" text-anchor="end">1568</text>
+<line class="axis" x1="85" y1="495" x2="760" y2="495"/>
+<line class="axis" x1="85" y1="45" x2="85" y2="495"/>
+<line class="axis" x1="85.0" y1="495" x2="85.0" y2="501"/>
+<text x="85.0" y="519" text-anchor="middle">1</text>
+<line class="axis" x1="253.8" y1="495" x2="253.8" y2="501"/>
+<text x="253.8" y="519" text-anchor="middle">2</text>
+<line class="axis" x1="422.5" y1="495" x2="422.5" y2="501"/>
+<text x="422.5" y="519" text-anchor="middle">4</text>
+<line class="axis" x1="591.2" y1="495" x2="591.2" y2="501"/>
+<text x="591.2" y="519" text-anchor="middle">8</text>
+<line class="axis" x1="760.0" y1="495" x2="760.0" y2="501"/>
+<text x="760.0" y="519" text-anchor="middle">16</text>
+<text x="422.5" y="542" text-anchor="middle">Число потоков (T)</text>
+<text x="20" y="270.0" text-anchor="middle" transform="rotate(-90 20 270.0)">Млн оп/сек</text>
+<circle cx="85.0" cy="442.9" r="4" fill="#4e79a7"/>
+<line x1="780" y1="45" x2="810" y2="45" stroke="#4e79a7" stroke-width="2"/>
+<circle cx="795" cy="45" r="4" fill="#4e79a7"/>
+<text x="818" y="49">Этап 0: baseline</text>
+<polyline points="85.0,478.8 253.8,491.0 422.5,492.0 591.2,492.2 760.0,492.5" fill="none" stroke="#f28e2b" stroke-width="2"/>
+<circle cx="85.0" cy="478.8" r="4" fill="#f28e2b"/>
+<circle cx="253.8" cy="491.0" r="4" fill="#f28e2b"/>
+<circle cx="422.5" cy="492.0" r="4" fill="#f28e2b"/>
+<circle cx="591.2" cy="492.2" r="4" fill="#f28e2b"/>
+<circle cx="760.0" cy="492.5" r="4" fill="#f28e2b"/>
+<line x1="780" y1="70" x2="810" y2="70" stroke="#f28e2b" stroke-width="2"/>
+<circle cx="795" cy="70" r="4" fill="#f28e2b"/>
+<text x="818" y="74">Этап 1: пустой лок</text>
+<polyline points="85.0,480.8 253.8,492.2 422.5,493.1 591.2,493.4 760.0,493.6" fill="none" stroke="#59a14f" stroke-width="2"/>
+<circle cx="85.0" cy="480.8" r="4" fill="#59a14f"/>
+<circle cx="253.8" cy="492.2" r="4" fill="#59a14f"/>
+<circle cx="422.5" cy="493.1" r="4" fill="#59a14f"/>
+<circle cx="591.2" cy="493.4" r="4" fill="#59a14f"/>
+<circle cx="760.0" cy="493.6" r="4" fill="#59a14f"/>
+<line x1="780" y1="95" x2="810" y2="95" stroke="#59a14f" stroke-width="2"/>
+<circle cx="795" cy="95" r="4" fill="#59a14f"/>
+<text x="818" y="99">Этап 1: общий лок</text>
+<polyline points="85.0,488.4 253.8,493.2 422.5,493.5 591.2,493.7 760.0,493.8" fill="none" stroke="#e15759" stroke-width="2"/>
+<circle cx="85.0" cy="488.4" r="4" fill="#e15759"/>
+<circle cx="253.8" cy="493.2" r="4" fill="#e15759"/>
+<circle cx="422.5" cy="493.5" r="4" fill="#e15759"/>
+<circle cx="591.2" cy="493.7" r="4" fill="#e15759"/>
+<circle cx="760.0" cy="493.8" r="4" fill="#e15759"/>
+<line x1="780" y1="120" x2="810" y2="120" stroke="#e15759" stroke-width="2"/>
+<circle cx="795" cy="120" r="4" fill="#e15759"/>
+<text x="818" y="124">Этап 2: шардирование</text>
+<polyline points="85.0,441.2 253.8,390.1 422.5,300.7 591.2,179.3 760.0,86.1" fill="none" stroke="#b07aa1" stroke-width="2"/>
+<circle cx="85.0" cy="441.2" r="4" fill="#b07aa1"/>
+<circle cx="253.8" cy="390.1" r="4" fill="#b07aa1"/>
+<circle cx="422.5" cy="300.7" r="4" fill="#b07aa1"/>
+<circle cx="591.2" cy="179.3" r="4" fill="#b07aa1"/>
+<circle cx="760.0" cy="86.1" r="4" fill="#b07aa1"/>
+<line x1="780" y1="145" x2="810" y2="145" stroke="#b07aa1" stroke-width="2"/>
+<circle cx="795" cy="145" r="4" fill="#b07aa1"/>
+<text x="818" y="149">Этап 3: thread-local</text>
+<polyline points="85.0,459.2 253.8,440.1 422.5,373.7 591.2,293.2 760.0,216.3" fill="none" stroke="#76b7b2" stroke-width="2"/>
+<circle cx="85.0" cy="459.2" r="4" fill="#76b7b2"/>
+<circle cx="253.8" cy="440.1" r="4" fill="#76b7b2"/>
+<circle cx="422.5" cy="373.7" r="4" fill="#76b7b2"/>
+<circle cx="591.2" cy="293.2" r="4" fill="#76b7b2"/>
+<circle cx="760.0" cy="216.3" r="4" fill="#76b7b2"/>
+<line x1="780" y1="170" x2="810" y2="170" stroke="#76b7b2" stroke-width="2"/>
+<circle cx="795" cy="170" r="4" fill="#76b7b2"/>
+<text x="818" y="174">Этап 4: двойная буферизация</text>
+</svg>
