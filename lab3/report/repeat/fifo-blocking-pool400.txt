@@ -1,0 +1,12 @@
+impl lab3.StudentAggregator, 5000 search templates, deadline 300 ms, 20 s + 5 s warm-up per rate, options {margin=40, stats=1, pool=400, version=blocking, inflight=512}
+stats searches=625 tasks=23116 startLagMs=8.506 queueMs=1.861 serviceMs=83.271 slotSecondsPerSearch=3.0798
+   rate       n    p50ms    p99ms    maxms  late% partial% answered%  wrong  orphans  LIMIT  req/srch  threads   rssMB
+     25     500    240.0    277.7    293.5   0.00    29.80     98.87      0        0      0      37.3      419       0   HOLDS
+stats searches=1876 tasks=69497 startLagMs=8.012 queueMs=0.464 serviceMs=81.886 slotSecondsPerSearch=3.0335
+     75    1500    239.4    279.1    287.5   0.00    31.07     98.83      0        0      0      37.5      419       0   HOLDS
+stats searches=3125 tasks=115475 startLagMs=8.275 queueMs=2.999 serviceMs=81.027 slotSecondsPerSearch=2.9941
+    125    2500    238.9    282.8    297.8   0.00    31.16     98.83      0        0      0      37.3      419       0   HOLDS
+stats searches=3751 tasks=138897 startLagMs=8.483 queueMs=146.807 serviceMs=72.265 slotSecondsPerSearch=2.6759
+    150    3000    273.1    290.4    306.2   0.10    99.03     80.98      1        0      0      37.5      419       0   fails
+first problems:
+  rate 150: search 7549: route 18: UNPRICED, but the mock had answered OK for every flight before the answer

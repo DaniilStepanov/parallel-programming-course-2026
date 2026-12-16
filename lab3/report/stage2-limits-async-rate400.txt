@@ -1,0 +1,4 @@
+impl lab3.StudentAggregator, 5000 search templates, deadline 300 ms, 20 s + 5 s warm-up per rate, options {version=async}
+   rate       n    p50ms    p99ms    maxms  late% partial% answered%  wrong  orphans  LIMIT  req/srch  threads   rssMB
+    400    8000    280.8    290.1    298.7   0.00    75.26     95.20      0        0      0      37.3       19       0   fails
+{"requests":373517,"ok":345771,"err":4063,"limit":0,"cancelled":23683,"orphans":0,"searchesDone":10000,"badLines":0,"inFlightNow":0,"maxInFlight":{"TK":190,"LH":170,"EK":160,"KL":150,"AF":190,"QR":160,"BA":190,"IB":200,"SU":60,"TP":40,"U6":50,"S7":64,"FZ":40,"PC":61,"W6":50,"FR":20,"U2":20,"LX":50,"OS":74,"SK":50,"AY":71,"LO":20,"OK":70,"BT":76,"A3":90,"RO":105,"FB":30,"JU":50,"MS":66,"RJ":63,"ME":68,"PS":50,"HY":70,"KC":70,"J2":50,"VY":70,"UX":55,"AZ":60,"G9":40,"DY":70}}
