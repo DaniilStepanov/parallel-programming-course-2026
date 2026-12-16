@@ -1,0 +1,10 @@
+impl lab3.StudentAggregator, 5000 search templates, deadline 300 ms, 20 s + 5 s warm-up per rate, options {margin=40, stats=1, pool=400, version=blocking, inflight=512}
+stats searches=625 tasks=23109 notStarted=7 cancelled=403 startLagMs=10.019 queueMs=2.504 serviceMs=83.421 slotSecondsPerSearch=3.0845
+   rate       n    p50ms    p99ms    maxms  late% partial% answered%  wrong  orphans  LIMIT  req/srch  threads   rssMB
+     25     500    246.0    288.2    319.3   0.40    31.40     98.78      0        0      0      37.4      419       0   HOLDS
+stats searches=1876 tasks=69497 notStarted=0 cancelled=781 startLagMs=7.449 queueMs=0.979 serviceMs=81.900 slotSecondsPerSearch=3.0340
+     75    1500    239.3    282.4    300.5   0.07    29.93     98.85      0        0      0      37.4      419       0   HOLDS
+stats searches=3125 tasks=115394 notStarted=81 cancelled=1360 startLagMs=7.844 queueMs=3.452 serviceMs=80.980 slotSecondsPerSearch=2.9903
+    125    2500    239.6    293.8    332.1   0.76    29.80     98.83      0        0      0      37.3      419       0   HOLDS
+stats searches=3751 tasks=124139 notStarted=14758 cancelled=2064 startLagMs=9.107 queueMs=15.149 serviceMs=80.613 slotSecondsPerSearch=2.6679
+    150    3000    262.5    291.4    309.8   0.20    44.90     88.02      0        0      0      33.4      419       0   fails

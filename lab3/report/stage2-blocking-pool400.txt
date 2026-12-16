@@ -1,0 +1,9 @@
+impl lab3.StudentAggregator, 5000 search templates, deadline 300 ms, 20 s + 5 s warm-up per rate, options {pool=400, version=blocking}
+   rate       n    p50ms    p99ms    maxms  late% partial% answered%  wrong  orphans  LIMIT  req/srch  threads   rssMB
+     25     500    236.2    290.3    291.2   0.00    27.40     99.06      0        0      0      37.5      419       0   HOLDS
+     50    1000    243.1    290.4    291.4   0.00    28.40     98.98      0        0      0      37.6      419       0   HOLDS
+     75    1500    237.4    290.5    291.5   0.00    27.93     98.99      0        0      0      37.2      419       0   HOLDS
+    100    2000    237.8    290.5    292.5   0.00    26.60     98.98      0        0      0      37.4      419       0   HOLDS
+    125    2500    241.8    290.2    291.3   0.00    28.44     98.94      0        0      0      37.3      419       0   HOLDS
+    150    3000    280.7    290.6    292.4   0.00    99.40     78.55      0        0      0      37.5      419       0   fails
+    175    3500    280.0    290.8    292.6   0.00   100.00     56.97      0        0      0      37.4      419       0   fails
