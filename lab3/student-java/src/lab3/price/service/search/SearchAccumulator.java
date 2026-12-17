@@ -18,6 +18,8 @@ public final class SearchAccumulator {
     private int size;
     private long count;
 
+    long count() { return count; }
+
     public void addCount(long value) {
         count = Math.addExact(count, value);
     }

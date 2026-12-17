@@ -3,8 +3,16 @@ package lab3.price.service.search;
 import lab3.Schedule;
 
 import java.util.Objects;
+import java.util.function.LongConsumer;
 
 public class ConsistentSearchEngine implements AutoCloseable {
+
+    private LongConsumer work;
+
+    public void recordWork(LongConsumer work) {
+        this.work = work;
+    }
+
     protected final Schedule schedule;
     protected final FlightIndex index;
 
@@ -82,6 +90,7 @@ public class ConsistentSearchEngine implements AutoCloseable {
                 }
             }
         }
+        if (work != null) work.accept(result.count());
         return result;
     }
 

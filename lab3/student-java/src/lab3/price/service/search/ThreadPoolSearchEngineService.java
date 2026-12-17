@@ -14,10 +14,10 @@ public class ThreadPoolSearchEngineService extends ConsistentSearchEngine {
     private final int chunkSize;
 
     public ThreadPoolSearchEngineService(Schedule schedule, FlightIndex index, int threads, int chunkSize) {
+        super(schedule, index);
         if (threads < 1 || chunkSize < 1) {
             throw new IllegalArgumentException("threads and chunk size must be positive");
         }
-        super(schedule, index);
         this.pool = Executors.newFixedThreadPool(threads);
         this.chunkSize = chunkSize;
     }

@@ -11,10 +11,10 @@ public class ParallelStreamSearchEngineService extends ConsistentSearchEngine {
     private final int chunkSize;
 
     public ParallelStreamSearchEngineService(Schedule schedule, FlightIndex index, int threads, int chunkSize) {
+        super(schedule, index);
         if (threads < 1 || chunkSize < 1) {
             throw new IllegalArgumentException("threads and chunk size must be positive");
         }
-        super(schedule, index);
         this.pool = new ForkJoinPool(threads);
         this.chunkSize = chunkSize;
     }
@@ -22,11 +22,11 @@ public class ParallelStreamSearchEngineService extends ConsistentSearchEngine {
     @Override
     public SearchResult findRelevantedTrips(String fromAirport, String toAirport, int dayStart) {
         SearchRequest request = request(fromAirport, toAirport, dayStart);
-        int chunks = (request.end() - request.begin() + chunkSize - 1) / chunkSize;
+        int chunks = Math.ceilDiv(request.end() - request.begin(), chunkSize);
         var future = pool.submit(() -> IntStream.range(0, chunks).parallel()
                                                 .mapToObj(chunk -> {
                                                     int begin = request.begin() + chunk * chunkSize;
-                                                    int end = Math.min(request.end(), begin + chunkSize);
+                                                    int end = (int) Math.min(request.end(), (long) begin + chunkSize);
                                                     return searchRange(request, begin, end);
                                                 })
                                                 .collect(SearchAccumulator::new, SearchAccumulator::merge, SearchAccumulator::merge));
