@@ -58,7 +58,7 @@ private fun partition(category: String, partitions: Int): Int = partition(catego
 
 @Throws(Exception::class)
 internal fun map(chunk: Broker.Chunk, partitions: Int, level: Int, broker: Broker) {
-    require(level in 1..2) { "supported levels are 1 and 2" }
+    require(level in 1..3) { "supported levels are 1..3" }
     val sums = hashMapOf<Category, Long>()
 
     for (row in chunk.rows) {
@@ -104,7 +104,7 @@ private fun Broker.readBatch(part: Int, offset: Int): List<Broker.Record> {
 internal fun reduce(partition: Int, level: Int, broker: Broker) {
     val results: MutableMap<String, Long> = hashMapOf()
     when (level) {
-        1, 2 -> {
+        in 1..3 -> {
             var offset = broker.offset(partition)
             while (true) {
                 val records = broker.readBatch(partition, offset)
@@ -118,7 +118,7 @@ internal fun reduce(partition: Int, level: Int, broker: Broker) {
             }
         }
 
-        else -> throw IllegalArgumentException("supported levels are 1 and 2")
+        else -> throw IllegalArgumentException("supported levels are 1..3")
     }
     for ([category, total] in results) {
         if (total != 0L) broker.result(partition, category, total)
