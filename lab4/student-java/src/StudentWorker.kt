@@ -58,19 +58,30 @@ private fun partition(category: String, partitions: Int): Int = partition(catego
 
 @Throws(Exception::class)
 internal fun map(chunk: Broker.Chunk, partitions: Int, level: Int, broker: Broker) {
-    when (level) {
-        1 -> {
-            for (row in chunk.rows) {
-                (val orderId, val category, val amount, val status) = row.toOrderOrNull() ?: run {
-                    broker.dlq(row)
-                    continue
-                }
-                if (status != Status.PAID) continue
-                broker.append(partition(category, partitions), orderId, category.toString(), amount)
-            }
-        }
+    require(level in 1..2) { "supported levels are 1 and 2" }
+    val sums = hashMapOf<Category, Long>()
 
-        else -> throw IllegalArgumentException("level should be in 1..4")
+    for (row in chunk.rows) {
+        (val orderId, val category, val amount, val status) = row.toOrderOrNull() ?: run {
+            broker.dlq(row)
+            continue
+        }
+        if (status != Status.PAID) continue
+
+        if (level == 1) {
+            broker.append(partition(category, partitions), orderId, category.toString(), amount)
+        } else {
+            sums.merge(category, amount, Long::plus)
+        }
+    }
+
+    for ([category, total] in sums) {
+        broker.append(
+            partition(category, partitions),
+            "${chunk.id}:$category",
+            category.toString(),
+            total
+        )
     }
     broker.ack(chunk.tag)
 }
@@ -93,7 +104,7 @@ private fun Broker.readBatch(part: Int, offset: Int): List<Broker.Record> {
 internal fun reduce(partition: Int, level: Int, broker: Broker) {
     val results: MutableMap<String, Long> = hashMapOf()
     when (level) {
-        1 -> {
+        1, 2 -> {
             var offset = broker.offset(partition)
             while (true) {
                 val records = broker.readBatch(partition, offset)
@@ -107,7 +118,7 @@ internal fun reduce(partition: Int, level: Int, broker: Broker) {
             }
         }
 
-        else -> throw IllegalArgumentException("level should be in 1..4")
+        else -> throw IllegalArgumentException("supported levels are 1 and 2")
     }
     for ([category, total] in results) {
         if (total != 0L) broker.result(partition, category, total)
