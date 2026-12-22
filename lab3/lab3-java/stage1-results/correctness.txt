@@ -1,0 +1,7 @@
+Stage1Check
+sequential
+20/20 queries match
+stream
+20/20 queries match
+pool-split
+20/20 queries match

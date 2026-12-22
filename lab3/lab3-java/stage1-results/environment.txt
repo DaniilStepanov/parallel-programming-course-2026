@@ -1,0 +1,9 @@
+processors=24
+threads=1,2,4,8,16,24,48
+queries=1,2,6,16
+warmup=1
+repeats=5
+default_chunk=128
+chunk_sizes=1,8,32,128,512,4096,65536
+cpu=Intel(R) Core(TM) Ultra 9 275HX
+fastest_at_p_q6=pool-split

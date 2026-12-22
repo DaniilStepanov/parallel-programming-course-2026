@@ -1,0 +1,4 @@
+# The module in this folder (lab3-java) is included implicitly.
+modules:
+  - mock
+  - tools

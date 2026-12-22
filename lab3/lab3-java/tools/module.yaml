@@ -1,0 +1,11 @@
+# Two entry points, Gen and Stage1Check: choose one with --main-class (see gen.ps1 and check.ps1).
+product: jvm/app
+settings:
+  kotlin:
+    version: 2.5.0-Beta2
+  jvm:
+    jdk:
+      version: 25
+      selectionMode: alwaysProvision
+      distributions:
+        - graalVM

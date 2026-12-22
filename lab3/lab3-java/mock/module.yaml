@@ -1,0 +1,13 @@
+product: jvm/app
+dependencies:
+  - ..   # Pricing, Schedule, Flight and PriceKey are shared with the kit
+settings:
+  kotlin:
+    version: 2.5.0-Beta2
+  jvm:
+    mainClass: lab3mock.Mock
+    jdk:
+      version: 25
+      selectionMode: alwaysProvision
+      distributions:
+        - graalVM

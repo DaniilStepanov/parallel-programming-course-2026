@@ -1,0 +1,125 @@
+{
+  "startedAt": "2026-12-06T11:07:16.5685094Z",
+  "finishedAt": "2026-12-06T11:20:47.8511747Z",
+  "cpu": [
+    {
+      "Name": "Intel(R) Core(TM) Ultra 9 275HX",
+      "NumberOfCores": 24,
+      "NumberOfLogicalProcessors": 24
+    }
+  ],
+  "os": {
+    "Caption": "Майкрософт Windows 11 Pro",
+    "Version": "10.0.26300"
+  },
+  "buildDirectory": "C:\\Users\\balbe\\IdeaProjects\\BalbekovAD-parallel-programming-course-2026\\lab1\\build\\homework-20261206T110716Z",
+  "logs": "C:\\Users\\balbe\\IdeaProjects\\BalbekovAD-parallel-programming-course-2026\\lab1\\build\\homework-20261206T110716Z\\run-logs",
+  "sourceHashes": [
+    {
+      "Path": "C:\\Users\\balbe\\IdeaProjects\\BalbekovAD-parallel-programming-course-2026\\lab1\\src\\benchmarking.kt",
+      "Hash": "3E37399F654AFC284ACE2E264011B317399E0F68FA912B6A0329BAC4297BDFA8"
+    },
+    {
+      "Path": "C:\\Users\\balbe\\IdeaProjects\\BalbekovAD-parallel-programming-course-2026\\lab1\\src\\CollectorType.kt",
+      "Hash": "7C697AFF720CFF253BF4081BD99AB14A02485205CD467C6D3A5181A5155BFF85"
+    },
+    {
+      "Path": "C:\\Users\\balbe\\IdeaProjects\\BalbekovAD-parallel-programming-course-2026\\lab1\\src\\ConsistencyCommand.kt",
+      "Hash": "582A611B2559A7D1CF7FCF8272127060CA0E683101CA225A455A7DDF82CA7539"
+    },
+    {
+      "Path": "C:\\Users\\balbe\\IdeaProjects\\BalbekovAD-parallel-programming-course-2026\\lab1\\src\\ConsistencyType.kt",
+      "Hash": "42BDBC6EBA6CD347140A86D0547C45C105D61A47555627590A520F2888ACA031"
+    },
+    {
+      "Path": "C:\\Users\\balbe\\IdeaProjects\\BalbekovAD-parallel-programming-course-2026\\lab1\\src\\environment.kt",
+      "Hash": "4280E9DFB83B3354751A3BC109019A50EBB5DDDD62A838410540D898FA732922"
+    },
+    {
+      "Path": "C:\\Users\\balbe\\IdeaProjects\\BalbekovAD-parallel-programming-course-2026\\lab1\\src\\main.kt",
+      "Hash": "0EEB6CA965C91547F30E3C36639FE4A22E30ABBA2BBC43A20B84BEC0175D6724"
+    },
+    {
+      "Path": "C:\\Users\\balbe\\IdeaProjects\\BalbekovAD-parallel-programming-course-2026\\lab1\\src\\RedrawBenchmarkCommand.kt",
+      "Hash": "4DCC996A9B8C51EB058E814E2FD6C4D6577A3E2AA25AD7BD0384150143AE45C9"
+    },
+    {
+      "Path": "C:\\Users\\balbe\\IdeaProjects\\BalbekovAD-parallel-programming-course-2026\\lab1\\src\\RunBenchmarkCommand.kt",
+      "Hash": "8E164F6F891CFA804812E946C12DED48551A8AFA9880C3132210DD42A0CAE9C4"
+    },
+    {
+      "Path": "C:\\Users\\balbe\\IdeaProjects\\BalbekovAD-parallel-programming-course-2026\\lab1\\src\\Snapshot.kt",
+      "Hash": "DB7BB81B9ABD7A722F34FCCF69A4AF96B1B472E76EB0912894954C1F181D3B53"
+    },
+    {
+      "Path": "C:\\Users\\balbe\\IdeaProjects\\BalbekovAD-parallel-programming-course-2026\\lab1\\src\\synchronify.kt",
+      "Hash": "23510769D0148F6994943C355F6335A72FDA848669E562767079CF22F95F0431"
+    },
+    {
+      "Path": "C:\\Users\\balbe\\IdeaProjects\\BalbekovAD-parallel-programming-course-2026\\lab1\\src\\utils.kt",
+      "Hash": "375A90C9F121B1748703F4FB708877A2CE1A6D7D22873921F5A52C22750B93BC"
+    },
+    {
+      "Path": "C:\\Users\\balbe\\IdeaProjects\\BalbekovAD-parallel-programming-course-2026\\lab1\\src\\visualization.kt",
+      "Hash": "773A0D7EA7DF26E8E8E60C2251B11C72C394E475781F6FCE0B5A861B1ABA775A"
+    },
+    {
+      "Path": "C:\\Users\\balbe\\IdeaProjects\\BalbekovAD-parallel-programming-course-2026\\lab1\\src\\collectors\\BaseMetricsCollector.kt",
+      "Hash": "78048D317DB78125D32AFDB490E467DB9566BA24F1F2C3894024CFF165B453F7"
+    },
+    {
+      "Path": "C:\\Users\\balbe\\IdeaProjects\\BalbekovAD-parallel-programming-course-2026\\lab1\\src\\collectors\\DoubleBufferMetricsCollector.kt",
+      "Hash": "5C71BBD471E9EC968DBE3BF4BE5FAEDED0B9569543905B81B1DC684ED3D492A2"
+    },
+    {
+      "Path": "C:\\Users\\balbe\\IdeaProjects\\BalbekovAD-parallel-programming-course-2026\\lab1\\src\\collectors\\EmptyMetricsCollector.kt",
+      "Hash": "31F32DA9CCD8FCCF41FC5B4B4F6BE625EE297DCFFFAF58D2315DCAE394271835"
+    },
+    {
+      "Path": "C:\\Users\\balbe\\IdeaProjects\\BalbekovAD-parallel-programming-course-2026\\lab1\\src\\collectors\\MetricsCollector.kt",
+      "Hash": "01773D217D18C406765F87A80DEFDF20ABB04B37AEDFEF2C1830FF3F57BC2B40"
+    },
+    {
+      "Path": "C:\\Users\\balbe\\IdeaProjects\\BalbekovAD-parallel-programming-course-2026\\lab1\\src\\collectors\\ShardMetricsCollector.kt",
+      "Hash": "4B448F2E87B9601D217FD710950D62755D97E35E1A0CDE48504DF406A095377F"
+    },
+    {
+      "Path": "C:\\Users\\balbe\\IdeaProjects\\BalbekovAD-parallel-programming-course-2026\\lab1\\src\\collectors\\ThreadLocalMetricsCollector.kt",
+      "Hash": "DE098003365E6FCC4CB85D7C24F7A80FA4507F661F478709F055B69B0010BA35"
+    },
+    {
+      "Path": "C:\\Users\\balbe\\IdeaProjects\\BalbekovAD-parallel-programming-course-2026\\lab1\\src\\serializable\\BenchmarkConfig.kt",
+      "Hash": "7D51736DDEF1365F2894A486EA705E5AE2CF71B95B8C8E2BC85C8F8A2D7B5B53"
+    },
+    {
+      "Path": "C:\\Users\\balbe\\IdeaProjects\\BalbekovAD-parallel-programming-course-2026\\lab1\\src\\serializable\\BenchmarkFile.kt",
+      "Hash": "EE5E96D3B7435E0C936BDD9A945A157FAD0F814FCB9A2E8B223C621A135C390D"
+    },
+    {
+      "Path": "C:\\Users\\balbe\\IdeaProjects\\BalbekovAD-parallel-programming-course-2026\\lab1\\src\\serializable\\BenchmarkPoint.kt",
+      "Hash": "C0C62E3AC93B3909288D3DC101B54CBF4E7953D8108A410C969370026F2AD673"
+    },
+    {
+      "Path": "C:\\Users\\balbe\\IdeaProjects\\BalbekovAD-parallel-programming-course-2026\\lab1\\src\\serializable\\ConsistencyTestResults.kt",
+      "Hash": "2F8E1E9FA04C4FA81A5221C9A264315C17334F5D6B174611711D6CFF0C937EEA"
+    },
+    {
+      "Path": "C:\\Users\\balbe\\IdeaProjects\\BalbekovAD-parallel-programming-course-2026\\lab1\\test\\CollectorsTest.kt",
+      "Hash": "0E03702780911526D377521AC6C1C7A5641A7319DDE9B1E783B100E05A9B2212"
+    },
+    {
+      "Path": "C:\\Users\\balbe\\IdeaProjects\\BalbekovAD-parallel-programming-course-2026\\lab1\\module.yaml",
+      "Hash": "C66604619478E4BB47623E87AC10D97F543C1DEF48D5530325A2E4C23EE1F480"
+    }
+  ],
+  "tests": "8 passed",
+  "throughputCases": [
+    "not_concurrent",
+    "naively_synchronized_empty_body",
+    "naively_synchronized",
+    "lock_sharding",
+    "thread_local",
+    "double_buffer"
+  ],
+  "throughputUnit": "operations per millisecond in JSON; million operations per second in SVG and README"
+}

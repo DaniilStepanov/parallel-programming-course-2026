@@ -1,10 +1,13 @@
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.io.EOFException;
 import java.net.SocketException;
 import java.util.*;
 
 public final class Main {
     interface Job { void run() throws Exception; }
-    static Thread start(String name, Job job) {
+    static @NotNull Thread start(@NotNull String name, @NotNull Job job) {
         Thread t = new Thread(() -> {
             try { job.run(); }
             catch (Throwable failure) {
@@ -16,11 +19,11 @@ public final class Main {
         return t;
     }
 
-    static void mapper(String host, int port, int parts, int level) throws Exception {
+    static void mapper(@NotNull String host, int port, int parts, int level) throws Exception {
         while (true) {
             try (Broker b = new Broker(host, port)) {
                 try {
-                    Broker.Chunk chunk;
+                    @Nullable Broker.Chunk chunk;
                     while ((chunk = b.poll()) != null) StudentWorker.map(chunk, parts, level, b);
                     return;
                 } catch (EOFException | SocketException lost) {
@@ -30,7 +33,7 @@ public final class Main {
         }
     }
 
-    public static void main(String[] args) throws Exception {
+    public static void main(@NotNull String @NotNull [] args) throws Exception {
         if (args.length != 5) throw new IllegalArgumentException("HOST PORT NMAP NPART LEVEL");
         String host = args[0];
         int port = Integer.parseInt(args[1]), maps = Integer.parseInt(args[2]);
