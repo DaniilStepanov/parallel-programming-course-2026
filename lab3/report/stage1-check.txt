@@ -1,0 +1,3 @@
+seq: 20/20 queries match
+threads: 20/20 queries match
+forkjoin: 20/20 queries match
