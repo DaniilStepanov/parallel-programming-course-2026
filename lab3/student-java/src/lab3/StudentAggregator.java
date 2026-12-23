@@ -4,10 +4,8 @@ import lab3.Answer.RouteResult;
 
 import java.time.Duration;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
@@ -29,7 +27,7 @@ public abstract class StudentAggregator implements Aggregator {
 
     @Override
     public CompletableFuture<Answer> search(Search search) {
-        var requests = new LinkedHashMap<PriceKey, FutureTask<PriceResult>>();
+        var requests = new HashMap<PriceKey, FutureTask<PriceResult>>();
         for (Search.Route route : search.routes()) {
             for (Flight flight : route.flights()) {
                 requests.computeIfAbsent(flight.priceKey(),
@@ -48,11 +46,8 @@ public abstract class StudentAggregator implements Aggregator {
     }
 
     private Answer finishSearch(Search search, Map<PriceKey, FutureTask<PriceResult>> requests) {
-        requests.values().forEach(task -> task.cancel(true));
         for (var task : requests.values()) {
-            if (task.state() == Future.State.FAILED) {
-                throw new CompletionException(task.exceptionNow());
-            }
+            task.cancel(true);
         }
         var routes = search.routes().stream().map(route -> priceRoute(route, requests)).toList();
         return Answer.of(search, routes);
@@ -83,9 +78,11 @@ public abstract class StudentAggregator implements Aggregator {
     private RouteResult priceRoute(Search.Route route, Map<PriceKey, FutureTask<PriceResult>> requests) {
         int total = 0;
         boolean missing = false;
-        for (Flight flight : route.flights()) {
+        for (var flight : route.flights()) {
             var task = requests.get(flight.priceKey());
-            PriceResult result = task.isCancelled() ? PriceResult.TIMEOUT : task.resultNow();
+            PriceResult result = task.state() == Future.State.SUCCESS
+                    ? task.resultNow()
+                    : PriceResult.TIMEOUT;
             if (!result.ok()) {
                 missing = true;
                 continue;
